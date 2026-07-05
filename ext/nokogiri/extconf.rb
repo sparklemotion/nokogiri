@@ -193,6 +193,10 @@ def windows?
   RbConfig::CONFIG["target_os"].match?(/mingw|mswin/)
 end
 
+def mswin?
+  RbConfig::CONFIG["target_os"].match?(/mswin/)
+end
+
 def solaris?
   RbConfig::CONFIG["target_os"].include?("solaris")
 end
@@ -458,6 +462,15 @@ def process_recipe(name, version, static_p, cross_p, cacheable_p = true)
   MiniPortile.new(name, version).tap do |recipe|
     def recipe.port_path
       "#{@target}/#{RUBY_PLATFORM}/#{@name}/#{@version}"
+    end
+
+    if mswin?
+      # mini_portile2 shells out to `xzcat` to extract .tar.xz archives, which generally does not
+      # exist on mswin systems. bsdtar, which ships with Windows 10 and later, handles
+      # xz-compressed archives natively.
+      def recipe.tar_command(file, target)
+        ["tar", "xf", file, "-C", target]
+      end
     end
 
     # We use 'host' to set compiler prefix for cross-compiling. Prefer host_alias over host. And
@@ -762,6 +775,10 @@ else
   static_p = config_static?
   message "Static linking is #{static_p ? "enabled" : "disabled"}.\n"
 
+  if mswin? && !static_p
+    abort("-----\nBuilding packaged libraries with MSVC requires static linking, please omit `--disable-static`.\n-----")
+  end
+
   cross_build_p = config_cross_build?
   message "Cross build is #{cross_build_p ? "enabled" : "disabled"}.\n"
 
@@ -777,7 +794,34 @@ else
           url: zlib_source(recipe.version),
           sha256: dependencies["zlib"]["sha256"],
         }]
-        if windows?
+        if mswin?
+          class << recipe
+            def configure
+              # win32/Makefile.msc requires no configuration
+            end
+
+            def configured?
+              true
+            end
+
+            def compile
+              execute("compile", "nmake /nologo /f win32\\Makefile.msc zlib.lib")
+            end
+
+            def install
+              include_dir = File.join(path, "include")
+              lib_dir = File.join(path, "lib")
+              FileUtils.mkdir_p([include_dir, lib_dir])
+              Dir.chdir(work_path) do
+                FileUtils.cp(["zlib.h", "zconf.h"], include_dir)
+                # install as "z.lib" so that mkmf can find it via `-lz`, and as "zlib.lib" which is
+                # the name expected by libxml2's win32/Makefile.msvc
+                FileUtils.cp("zlib.lib", File.join(lib_dir, "z.lib"))
+                FileUtils.cp("zlib.lib", File.join(lib_dir, "zlib.lib"))
+              end
+            end
+          end
+        elsif windows?
           class << recipe
             attr_accessor :cross_build_p
 
@@ -829,7 +873,9 @@ else
       end
     end
 
-    unless unix?
+    # GNU libiconv cannot be built with the MSVC toolchain, so on mswin we build libxml2 without
+    # iconv support (relying on its built-in UTF-8/UTF-16/ISO-8859-X encoders instead).
+    unless unix? || mswin?
       libiconv_recipe = process_recipe(
         "libiconv",
         dependencies["libiconv"]["version"],
@@ -927,7 +973,7 @@ else
 
     if libiconv_recipe
       recipe.configure_options << "--with-iconv=#{libiconv_recipe.path}"
-    else
+    elsif !mswin? # on mswin, iconv support is disabled (see the libiconv recipe above)
       recipe.configure_options += iconv_configure_flags
     end
 
@@ -955,6 +1001,69 @@ else
       "CPPFLAGS=#{cppflags}",
       "CFLAGS=#{cflags}",
     ]
+
+    if mswin?
+      # Build with the MSVC toolchain (cl and nmake) using the deprecated-but-still-shipped
+      # win32/Makefile.msvc, since the configure script requires a POSIX shell and a GNU
+      # toolchain. Only the static archive is built.
+      class << recipe
+        attr_accessor :mswin_zlib_recipe, :mswin_legacy_p
+
+        def mswin_configure_options
+          options = [
+            "compiler=msvc",
+            "cruntime=/MD",
+            "prefix=#{path}",
+            "static=yes",
+            "iconv=no",
+            "iso8859x=yes",
+          ]
+          options += if mswin_legacy_p
+            [
+              "legacy=yes",
+              "http=yes",
+              "zlib=yes",
+              "include=#{mswin_zlib_recipe.path}/include",
+              "lib=#{mswin_zlib_recipe.path}/lib",
+            ]
+          else
+            ["legacy=no", "http=no", "zlib=no"]
+          end
+          options
+        end
+
+        def configure
+          execute("configure", ["cscript", "//Nologo", "configure.js", *mswin_configure_options],
+            cd: File.join(work_path, "win32"))
+
+          # work around a bug in win32/configure.js: verMicroSuffix is never assigned, and JScript
+          # stringifies the undefined value into LIBXML_DOTTED_VERSION as "2.14.6undefined"
+          xmlversion_h = File.join(work_path, "include", "libxml", "xmlversion.h")
+          File.write(xmlversion_h, File.read(xmlversion_h).gsub("#{version}undefined", version))
+        end
+
+        def configured?
+          File.exist?(File.join(work_path, "win32", "config.msvc"))
+        end
+
+        def compile
+          execute("compile", "nmake /nologo /f Makefile.msvc libxmla", cd: File.join(work_path, "win32"))
+        end
+
+        def install
+          include_dir = File.join(path, "include", "libxml2", "libxml")
+          lib_dir = File.join(path, "lib")
+          FileUtils.mkdir_p([include_dir, lib_dir])
+          FileUtils.cp(Dir[File.join(work_path, "include", "libxml", "*.h")], include_dir)
+          FileUtils.cp(
+            File.join(work_path, "win32", "bin.msvc", "libxml2_a.lib"),
+            File.join(lib_dir, "libxml2.lib"),
+          )
+        end
+      end
+      recipe.mswin_zlib_recipe = zlib_recipe
+      recipe.mswin_legacy_p = config_with_xml2_legacy?
+    end
   end
 
   libxslt_recipe = process_recipe("libxslt", dependencies["libxslt"]["version"], static_p, cross_build_p) do |recipe|
@@ -995,6 +1104,56 @@ else
       "--with-libxml-prefix=#{sh_export_path(libxml2_recipe.path)}",
       "CFLAGS=#{cflags}",
     ]
+
+    if mswin?
+      # Build with the MSVC toolchain (cl and nmake), see the libxml2 recipe above.
+      class << recipe
+        attr_accessor :mswin_libxml2_recipe
+
+        def mswin_configure_options
+          [
+            "compiler=msvc",
+            "cruntime=/MD",
+            "prefix=#{path}",
+            "static=yes",
+            "crypto=no",
+            "iconv=no",
+            "zlib=no",
+            "include=#{mswin_libxml2_recipe.path}/include/libxml2",
+            "lib=#{mswin_libxml2_recipe.path}/lib",
+          ]
+        end
+
+        def configure
+          execute("configure", ["cscript", "//Nologo", "configure.js", *mswin_configure_options],
+            cd: File.join(work_path, "win32"))
+        end
+
+        def configured?
+          File.exist?(File.join(work_path, "win32", "config.msvc"))
+        end
+
+        def compile
+          execute("compile", "nmake /nologo /f Makefile.msvc libxslta libexslta",
+            cd: File.join(work_path, "win32"))
+        end
+
+        def install
+          lib_dir = File.join(path, "lib")
+          FileUtils.mkdir_p(lib_dir)
+          ["xslt", "exslt"].each do |libname|
+            include_dir = File.join(path, "include", "lib#{libname}")
+            FileUtils.mkdir_p(include_dir)
+            FileUtils.cp(Dir[File.join(work_path, "lib#{libname}", "*.h")], include_dir)
+            FileUtils.cp(
+              File.join(work_path, "win32", "bin.msvc", "lib#{libname}_a.lib"),
+              File.join(lib_dir, "lib#{libname}.lib"),
+            )
+          end
+        end
+      end
+      recipe.mswin_libxml2_recipe = libxml2_recipe
+    end
   end
 
   append_cppflags("-DNOKOGIRI_PACKAGED_LIBRARIES")
@@ -1003,26 +1162,36 @@ else
   $libs = $libs.shellsplit.tap do |libs|
     [libxml2_recipe, libxslt_recipe].each do |recipe|
       libname = recipe.name[/\Alib(.+)\z/, 1]
-      config_basename = "#{libname}-config"
-      File.join(recipe.path, "bin", config_basename).tap do |config|
-        # call config scripts explicit with 'sh' for compat with Windows
-        cflags = %x(sh #{config} --cflags).strip
-        message("#{config_basename} cflags: #{cflags}\n")
-        $CPPFLAGS = concat_flags(cflags, $CPPFLAGS) # prepend
+      if mswin?
+        # xml2-config and xslt-config are POSIX shell scripts and there is no shell to run them
+        # with on mswin, so assemble the equivalent flags directly.
+        include_dir = File.join(recipe.path, "include")
+        include_dir = File.join(include_dir, "libxml2") if libname == "xml2"
+        $CPPFLAGS = concat_flags("-I#{include_dir}", $CPPFLAGS) # prepend
+        $LIBPATH = [File.join(recipe.path, "lib")] | $LIBPATH
+        libs.unshift("-l#{libname}")
+      else
+        config_basename = "#{libname}-config"
+        File.join(recipe.path, "bin", config_basename).tap do |config|
+          # call config scripts explicit with 'sh' for compat with Windows
+          cflags = %x(sh #{config} --cflags).strip
+          message("#{config_basename} cflags: #{cflags}\n")
+          $CPPFLAGS = concat_flags(cflags, $CPPFLAGS) # prepend
 
-        %x(sh #{config} --libs).strip.shellsplit.each do |arg|
-          case arg
-          when /\A-L(.+)\z/
-            # Prioritize ports' directories
-            $LIBPATH = if Regexp.last_match(1).start_with?(PACKAGE_ROOT_DIR + "/")
-              [Regexp.last_match(1)] | $LIBPATH
+          %x(sh #{config} --libs).strip.shellsplit.each do |arg|
+            case arg
+            when /\A-L(.+)\z/
+              # Prioritize ports' directories
+              $LIBPATH = if Regexp.last_match(1).start_with?(PACKAGE_ROOT_DIR + "/")
+                [Regexp.last_match(1)] | $LIBPATH
+              else
+                $LIBPATH | [Regexp.last_match(1)]
+              end
+            when /\A-l./
+              libs.unshift(arg)
             else
-              $LIBPATH | [Regexp.last_match(1)]
+              $LDFLAGS << " " << arg.shellescape
             end
-          when /\A-l./
-            libs.unshift(arg)
-          else
-            $LDFLAGS << " " << arg.shellescape
           end
         end
       end
@@ -1058,6 +1227,17 @@ else
         arg
       end
     end.flatten.shelljoin
+  end
+
+  if mswin?
+    # Unlike the mingw linker, link.exe cannot resolve `__declspec(dllimport)` references against
+    # static archives, so tell the libxml2/libxslt headers that we are linking statically.
+    append_cppflags("-DLIBXML_STATIC")
+    append_cppflags("-DLIBXSLT_STATIC")
+    append_cppflags("-DLIBEXSLT_STATIC")
+
+    # system libraries needed by the static libxml2
+    $libs = concat_flags($libs, "ws2_32.lib", "bcrypt.lib")
   end
 
   ensure_func("xmlParseDoc", "libxml/parser.h")
@@ -1099,11 +1279,18 @@ else
         lib_dir = File.join(port_path, "lib")
         inc_dir = File.join(port_path, "include")
         FileUtils.mkdir_p([lib_dir, inc_dir])
-        FileUtils.cp(File.join(work_path, "libgumbo.a"), lib_dir)
+        FileUtils.cp(File.join(work_path, mswin? ? "libgumbo.lib" : "libgumbo.a"), lib_dir)
         FileUtils.cp(Dir.glob(File.join(work_path, "*.h")), inc_dir)
       end
 
       def compile
+        if mswin?
+          # the Makefile requires a GNU toolchain, so drive cl and lib directly
+          execute("compile", "cl /nologo /O2 /MD /W3 /c *.c")
+          execute("archive", "lib /nologo /OUT:libgumbo.lib *.obj")
+          return
+        end
+
         cflags = concat_flags(ENV["CFLAGS"], "-fPIC", "-O2", "-g")
 
         env = { "CC" => gcc_cmd, "CFLAGS" => cflags }
@@ -1125,7 +1312,7 @@ else
     end
   end
   append_cppflags("-I#{File.join(libgumbo_recipe.path, "include")}")
-  $libs = $libs + " " + File.join(libgumbo_recipe.path, "lib", "libgumbo.a")
+  $libs = $libs + " " + File.join(libgumbo_recipe.path, "lib", mswin? ? "libgumbo.lib" : "libgumbo.a")
   $LIBPATH = $LIBPATH | [File.join(libgumbo_recipe.path, "lib")]
   ensure_func("gumbo_parse_with_options", "nokogiri_gumbo.h")
 end

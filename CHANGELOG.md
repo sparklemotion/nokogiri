@@ -17,6 +17,11 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 * [CRuby] Update to rake-compiler-dock v1.9.1 for building precompiled native gems. (#3404, #3418) @flavorjones
 
 
+### Improved
+
+* [CRuby] Nokogiri can now be built from source with the packaged libraries on Windows MSVC rubies (`x64-mswin64`), using `cl` and `nmake`. Note that libxml2 is built without iconv on this platform, so parsing and serializing documents in encodings other than UTF-8, UTF-16, US-ASCII, and ISO-8859-X is not supported. @hsbt
+
+
 ### Changed
 
 * `XML::DocumentFragment.parse` without a context node now keeps top-level entity references, as fragments parsed with a context node (for example by `Node#fragment`) and entity references inside elements already did. Previously it dropped them. (#3804) @flavorjones
