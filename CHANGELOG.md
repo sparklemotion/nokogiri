@@ -25,7 +25,7 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 ### Changed
 
 * The unused constant `Struct::HTMLElementDescription` is no longer defined. (#3432, #3433) @viralpraxis
-* [CRuby] HTML5 parsing of an IO now prefers the encoding the document declares in a BOM or a `meta` charset declaration over the encoding the IO was read as. This applies to every IO-parsed document, including ones whose declaration no longer matches their bytes: a UTF-8 page carrying `<meta charset="iso-8859-1">` parsed correctly before and now decodes by that declaration, which is what `Nokogiri::HTML5(File.binread(path))` of the same bytes already did. Pass `encoding:` to override the declaration. (#2801) @kataokatsuki
+* [CRuby] HTML5 parsing of an IO now prefers the encoding the document declares in a BOM or a `meta` charset over the encoding the IO was read as, unless the IO transcodes, is a StringIO, or `encoding:` is passed. A UTF-8 page carrying a stale `<meta charset="iso-8859-1">` therefore decodes as ISO-8859-1, which is what `Nokogiri::HTML5(File.binread(path))` already did. Wherever a declaration is read, its charset label is now resolved more like the HTML Standard's prescan: `utf8`, `latin1`, `shift-jis`, `ms932`, `x-user-defined` and the UTF-16 labels are recognized, and a label Ruby cannot resolve is skipped in favor of the next `meta`. (#2801) @kataokatsuki
 
 
 ### Fixed
@@ -33,7 +33,7 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 * CSS `an+b` arguments now handle `n-b` and `-n-b` without a leading number (`:nth-child(n-1)` matched nothing), and the `odd`/`even` keywords and the `n` are matched case-insensitively (`:nth-child(ODD)` matched nothing, `:nth-child(2N+1)` raised `Racc::ParseError`). (#3780, #3781) @bardrop
 * [JRuby] `XML::Reader` no longer raises `EmptyStackException` on an `xml:base` that is not an `http://` URI on an element with no inherited base, nor `StringIndexOutOfBoundsException` on `xml:base="/"`. `Reader#base_uri` now resolves `xml:base` against the inherited base with `java.net.URI`, is inherited by elements with no attributes, no longer depends on attribute order, and is `nil` when `xml:base` is not a valid URI reference and an inherited base exists. As on CRuby, `xlink:href` no longer sets `base_uri`. This has been broken since v1.5.0. (#3825) @flavorjones
 * [CRuby] gumbo: `gumbo_parse_with_options` no longer leaks memory when `stop_on_first_error` is set and the parse stops before the parser reprocesses the current token. This is a C API path; it is not reachable from Ruby, because Nokogiri never sets `stop_on_first_error`. (#3747) @flavorjones
-* [CRuby] `Nokogiri::HTML5(File.open(path))` on a Shift_JIS document no longer produces replacement characters, and passing `encoding:` alongside an IO no longer raises `TypeError`. (#2801) @kataokatsuki
+* [CRuby] `Nokogiri::HTML5(File.open(path))` on a document that declares Shift_JIS no longer produces replacement characters, and passing `encoding:` alongside an IO no longer raises `TypeError`. (#2801) @kataokatsuki
 
 
 ## v1.20.0 / 2026-12-26
