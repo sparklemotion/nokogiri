@@ -25,7 +25,7 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 
 ### Added
 
-* [CRuby] Nokogiri can be used from Ractors other than the main Ractor. The extension declares `rb_ext_ractor_safe(true)`, and the process-global state it used to mutate (the external entity loader for `NONET` schema parsing, libxslt's generic error handler) and the lazily-initialized libxml2/libxslt globals are no longer racy. Constants read at runtime are frozen, and the CSS selector cache is not used outside the main Ractor. (#3706) @jhawthorn
+* [CRuby] Nokogiri can be used from Ractors other than the main Ractor when it is built against libxml2 v2.14 or later with thread support, as the packaged libxml2 is. The extension declares `rb_ext_ractor_safe(true)`, and the process-global state it used to mutate (the external entity loader for `NONET` schema parsing, libxslt's generic error handler) and the lazily-initialized libxml2/libxslt globals are no longer racy. Constants read at runtime are frozen, and the CSS selector cache is not used outside the main Ractor. (#3706) @jhawthorn
 
 
 ### Changed
