@@ -21,6 +21,7 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 ### Improved
 
 * [CRuby] Nokogiri can now be built from source with the packaged libraries on Windows MSVC rubies (`x64-mswin64`), using `cl` and `nmake`. Note that libxml2 is built without iconv on this platform, so parsing and serializing documents in encodings other than UTF-8, UTF-16, US-ASCII, and ISO-8859-X is not supported. @hsbt
+* `DocumentFragment#css` builds the fragment's children `NodeSet` once instead of twice, skipping one pass of `NodeSet` decorators. (#3759) @thomasklemm
 
 
 ### Added
