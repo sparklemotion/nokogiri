@@ -370,3 +370,79 @@ describe "Node#do_xinclude on any backend" do
     assert_same(node, node.do_xinclude)
   end
 end
+
+# https://github.com/sparklemotion/nokogiri/security/advisories/GHSA-4cjw-xhmw-pm2f
+describe "XInclude of a network resource" do
+  before { skip("MockServer not supported") unless Nokogiri::MockServer.supported? }
+
+  def xml_including(url, parse:)
+    <<~XML
+      <root xmlns:xi="http://www.w3.org/2001/XInclude">
+        <xi:include href="#{url}" parse="#{parse}"/>
+      </root>
+    XML
+  end
+
+  ["text", "xml"].each do |parse|
+    describe "with parse=#{parse.inspect}" do
+      describe "with default parse options" do
+        it "Node#do_xinclude does not hit the network" do
+          refute_network_connection do |url|
+            ignoring_syntax_errors do
+              Nokogiri::XML(xml_including(url, parse:)).do_xinclude
+            end
+          end
+        end
+
+        it "XML::Document.parse with XINCLUDE does not hit the network" do
+          refute_network_connection do |url|
+            ignoring_syntax_errors do
+              Nokogiri::XML(xml_including(url, parse:)) { |config| config.xinclude }
+            end
+          end
+        end
+
+        it "Node#do_xinclude of a relative href against a network base does not hit the network" do
+          refute_network_connection do |url|
+            base, href = url.split(%r{(?<=/)(?=[^/]+\z)})
+            ignoring_syntax_errors do
+              Nokogiri::XML(xml_including(href, parse:), base).do_xinclude
+            end
+          end
+        end
+
+        it "Node#do_xinclude of a local file that includes a network resource does not hit the network" do
+          refute_network_connection do |url|
+            Tempfile.create(["nested", ".xml"]) do |file|
+              file.write(xml_including(url, parse:))
+              file.close
+              ignoring_syntax_errors do
+                Nokogiri::XML(xml_including(file_url_for(file.path), parse: "xml")).do_xinclude
+              end
+            end
+          end
+        end
+      end
+
+      describe "with NONET turned off" do
+        before { skip("libxml2 has no HTTP support") unless Nokogiri.uses_libxml? && Nokogiri::LIBXML_HTTP_ENABLED }
+
+        it "Node#do_xinclude hits the network" do
+          assert_network_connection do |url|
+            ignoring_syntax_errors do
+              Nokogiri::XML(xml_including(url, parse:)).do_xinclude { |config| config.nononet }
+            end
+          end
+        end
+
+        it "XML::Document.parse with XINCLUDE hits the network" do
+          assert_network_connection do |url|
+            ignoring_syntax_errors do
+              Nokogiri::XML(xml_including(url, parse:)) { |config| config.xinclude.nononet }
+            end
+          end
+        end
+      end
+    end
+  end
+end
