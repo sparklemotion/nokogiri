@@ -35,6 +35,7 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 * CSS `an+b` arguments now handle `n-b` and `-n-b` without a leading number (`:nth-child(n-1)` matched nothing), and the `odd`/`even` keywords and the `n` are matched case-insensitively (`:nth-child(ODD)` matched nothing, `:nth-child(2N+1)` raised `Racc::ParseError`). (#3780, #3781) @bardrop
 * [CRuby] Fix compilation of the vendored libgumbo on OpenBSD, broken since v1.19.5 because OpenBSD defines `__malloc` as a macro. (#3758) @flavorjones
 * [CRuby] `XML::Schema.from_document` no longer frees comment and processing-instruction nodes that Ruby has wrapped. Previously the Ruby objects were left pointing at freed memory. `from_document` now parses a copy of the document whenever Ruby has wrapped any of its nodes. (#3782) @flavorjones
+* [CRuby] When `Node#write_to` raises, because the IO's `write` raises an exception that is not a `StandardError` (such as `Interrupt` or `Timeout::ExitException`) or because the encoding name contains a null byte, libxml2's indentation string no longer keeps pointing at the freed indent string. Previously a later `XSLT::Stylesheet#serialize` with `indent="yes"` could indent its output with the contents of freed memory. An exception from `write` also no longer unwinds through libxml2 and leaks the save context. (#3777) @Priyank-gouda678
 
 
 
