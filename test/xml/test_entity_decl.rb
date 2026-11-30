@@ -128,9 +128,6 @@ module Nokogiri
 
       def test_unlink_parameter_entity_keeps_general_entity_of_same_name
         skip_unless_libxml2
-        if Nokogiri.uses_libxml?([">= 2.13.0", "< 2.15.2"])
-          skip_unless_libxml2_patch("0011-Fix-xmlRemoveEntity-removing-from-wrong-hash-table.patch")
-        end
 
         doc = Nokogiri::XML(<<~XML)
           <!DOCTYPE root [
@@ -146,6 +143,22 @@ module Nokogiri
         parameter_entity.unlink
 
         assert_equal(["foo"], doc.internal_subset.entities.keys)
+      end
+
+      def test_unlink_entity_decl_from_unlinked_dtd
+        skip_unless_libxml2
+
+        doc = Nokogiri::XML(<<~XML)
+          <!DOCTYPE root [<!ENTITY foo "general">]>
+          <root/>
+        XML
+        dtd = doc.internal_subset
+        entity_decl = dtd.children.first
+        dtd.unlink
+
+        entity_decl.unlink
+
+        assert_empty(dtd.entities)
       end
 
       def test_unlink_external_entity_decl
