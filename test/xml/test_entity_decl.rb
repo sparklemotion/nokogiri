@@ -194,6 +194,23 @@ module Nokogiri
 
         assert_equal("late", entity_decl.children.first.children.last.name)
       end
+
+      def test_add_child_to_content_of_entity_decl_in_unlinked_dtd
+        skip_unless_libxml2
+
+        doc = Nokogiri::XML(<<~XML)
+          <!DOCTYPE root [
+            <!ENTITY foo "<a>text</a>">
+          ]>
+          <root>&foo;</root>
+        XML
+        dtd = doc.internal_subset
+        dtd.unlink
+
+        dtd.children.first.children.first.add_child(doc.create_element("late"))
+
+        assert_equal("late", dtd.children.first.children.first.children.last.name)
+      end
     end
   end
 end
