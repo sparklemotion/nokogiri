@@ -190,6 +190,25 @@ module Nokogiri
         assert_equal("notation1File", notation1.public_id)
         assert_nil(notation1.system_id)
       end
+
+      def test_unlink_declarations_of_unlinked_dtd
+        skip_unless_libxml2
+
+        doc = Nokogiri::XML(<<~XML)
+          <!DOCTYPE root [
+            <!ELEMENT root ANY>
+            <!ATTLIST root a CDATA #IMPLIED>
+          ]>
+          <root/>
+        XML
+        dtd = doc.internal_subset
+        declarations = dtd.children.to_a
+        dtd.unlink
+
+        declarations.each(&:unlink)
+
+        assert_empty(dtd.children)
+      end
     end
   end
 end

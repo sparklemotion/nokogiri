@@ -13,11 +13,10 @@ dealloc_node_i2(xmlNodePtr key, xmlNodePtr node, xmlDocPtr doc)
       xmlFreeNs((xmlNsPtr)node);
       break;
     case XML_DTD_NODE:
-      xmlFreeDtd((xmlDtdPtr)node);
-      break;
+      return ST_CONTINUE;
     case XML_ENTITY_DECL:
       if (node->parent == NULL) {
-        /* xmlFreeDoc would free it as a generic node and leak its fields; dealloc frees it later */
+        /* xmlFreeDoc would free it as a generic node and leak its fields */
         return ST_CONTINUE;
       }
       break;
@@ -77,9 +76,13 @@ remove_private_i(st_data_t key, st_data_t node, st_data_t arg)
 }
 
 static int
-dealloc_entity_decl_i(st_data_t key, st_data_t node, st_data_t arg)
+dealloc_remaining_node_i(st_data_t key, st_data_t node, st_data_t arg)
 {
-  xmlFreeNode((xmlNodePtr)node);
+  if (((xmlNodePtr)node)->type == XML_DTD_NODE) {
+    xmlFreeDtd((xmlDtdPtr)node);
+  } else {
+    xmlFreeNode((xmlNodePtr)node);
+  }
   return ST_CONTINUE;
 }
 
@@ -92,9 +95,10 @@ dealloc(void *data)
   node_hash  = DOC_UNLINKED_NODE_HASH(doc);
 
   /*
-   * afterwards, node_hash holds only the unlinked entity declarations. Free them last: their
-   * content can hold other nodes in node_hash, and remove_private() can reach a declaration
-   * through an entity reference.
+   * afterwards, node_hash holds only the unlinked DTDs and entity declarations. Free them last:
+   * they can hold other nodes in node_hash, a DTD frees its element and attribute declarations
+   * wherever they are, and remove_private() can reach an entity declaration through an entity
+   * reference.
    */
   st_foreach(node_hash, dealloc_node_i, (st_data_t)doc);
 
@@ -123,7 +127,7 @@ dealloc(void *data)
 #pragma GCC diagnostic pop
 #endif
 
-  st_foreach(node_hash, dealloc_entity_decl_i, 0);
+  st_foreach(node_hash, dealloc_remaining_node_i, 0);
   st_free_table(node_hash);
 
   xmlFreeDoc(doc);
