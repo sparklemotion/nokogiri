@@ -41,8 +41,11 @@ remove_private(xmlNodePtr node)
 {
   xmlNodePtr child;
 
-  for (child = node->children; child; child = child->next) {
-    remove_private(child);
+  /* an entity reference's children are entity declarations, reached through their DTD */
+  if (node->type != XML_ENTITY_REF_NODE) {
+    for (child = node->children; child; child = child->next) {
+      remove_private(child);
+    }
   }
 
   if ((node->type == XML_ELEMENT_NODE ||
@@ -121,6 +124,9 @@ dealloc(void *data)
    */
   if (xmlDeregisterNodeDefaultValue) {
     remove_private((xmlNodePtr)doc);
+    if (doc->extSubset) {
+      remove_private((xmlNodePtr)doc->extSubset);
+    }
     st_foreach(node_hash, remove_private_i, 0);
   }
 #if defined(__GNUC__) && __GNUC__ >= 5

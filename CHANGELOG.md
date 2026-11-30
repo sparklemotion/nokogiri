@@ -29,6 +29,7 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 * [CRuby] `ElementDecl#unlink` and `AttributeDecl#unlink` after `DTD#unlink` no longer cause a double free, and adding a node to the content of an entity declaration in an unlinked DTD no longer causes a use after free, when the document is freed. (#3798) @flavorjones
 * [CRuby] `EntityReference#add_child` and the other methods that add a child to an `EntityReference` now raise `ArgumentError`. Previously the new node was inserted into the DTD and could leak. (#3798) @flavorjones
 * [CRuby] `EntityReference#content=` now does nothing. Previously it removed the entity declaration and the nodes after it from the DTD, and with libxml2 v2.12 or earlier it also freed the declaration. (#3798) @flavorjones
+* [CRuby] With a node deregister callback registered, as libxml-ruby before v3.0.0 does, freeing a document in which one entity refers to another no longer raises `SystemStackError`. (#3798) @flavorjones
 
 
 
