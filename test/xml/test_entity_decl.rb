@@ -147,6 +147,40 @@ module Nokogiri
 
         assert_equal(["foo"], doc.internal_subset.entities.keys)
       end
+
+      def test_unlink_external_entity_decl
+        skip_unless_libxml2
+
+        doc = Nokogiri::XML(<<~XML)
+          <!DOCTYPE root [
+            <!ENTITY pub PUBLIC "-//X//G" "http://example.com/g.ent">
+          ]>
+          <root/>
+        XML
+        entity_decl = doc.internal_subset.children.first
+
+        entity_decl.unlink
+
+        assert_nil(entity_decl.parent)
+        assert_equal("http://example.com/g.ent", entity_decl.system_id)
+      end
+
+      def test_add_child_to_content_of_unlinked_entity_decl
+        skip_unless_libxml2
+
+        doc = Nokogiri::XML(<<~XML)
+          <!DOCTYPE root [
+            <!ENTITY foo "<a>text<b/></a>">
+          ]>
+          <root>&foo;</root>
+        XML
+        entity_decl = doc.internal_subset.children.first
+        entity_decl.unlink
+
+        entity_decl.children.first.add_child(doc.create_element("late"))
+
+        assert_equal("late", entity_decl.children.first.children.last.name)
+      end
     end
   end
 end

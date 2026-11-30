@@ -15,6 +15,12 @@ dealloc_node_i2(xmlNodePtr key, xmlNodePtr node, xmlDocPtr doc)
     case XML_DTD_NODE:
       xmlFreeDtd((xmlDtdPtr)node);
       break;
+    case XML_ENTITY_DECL:
+      if (node->parent == NULL) {
+        /* xmlFreeDoc would free it as a generic node and leak its fields; dealloc frees it later */
+        return ST_CONTINUE;
+      }
+      break;
     default:
       if (node->parent == NULL) {
         node->next = NULL;
@@ -22,7 +28,7 @@ dealloc_node_i2(xmlNodePtr key, xmlNodePtr node, xmlDocPtr doc)
         xmlAddChild((xmlNodePtr)doc, node);
       }
   }
-  return ST_CONTINUE;
+  return ST_DELETE;
 }
 
 static int
@@ -63,6 +69,20 @@ mark(void *data)
   }
 }
 
+static int
+remove_private_i(st_data_t key, st_data_t node, st_data_t arg)
+{
+  remove_private((xmlNodePtr)node);
+  return ST_CONTINUE;
+}
+
+static int
+dealloc_entity_decl_i(st_data_t key, st_data_t node, st_data_t arg)
+{
+  xmlFreeNode((xmlNodePtr)node);
+  return ST_CONTINUE;
+}
+
 static void
 dealloc(void *data)
 {
@@ -71,8 +91,12 @@ dealloc(void *data)
 
   node_hash  = DOC_UNLINKED_NODE_HASH(doc);
 
+  /*
+   * afterwards, node_hash holds only the unlinked entity declarations. Free them last: their
+   * content can hold other nodes in node_hash, and remove_private() can reach a declaration
+   * through an entity reference.
+   */
   st_foreach(node_hash, dealloc_node_i, (st_data_t)doc);
-  st_free_table(node_hash);
 
   ruby_xfree(doc->_private);
 
@@ -93,10 +117,14 @@ dealloc(void *data)
    */
   if (xmlDeregisterNodeDefaultValue) {
     remove_private((xmlNodePtr)doc);
+    st_foreach(node_hash, remove_private_i, 0);
   }
 #if defined(__GNUC__) && __GNUC__ >= 5
 #pragma GCC diagnostic pop
 #endif
+
+  st_foreach(node_hash, dealloc_entity_decl_i, 0);
+  st_free_table(node_hash);
 
   xmlFreeDoc(doc);
 }
