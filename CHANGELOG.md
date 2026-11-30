@@ -26,6 +26,8 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 * [CRuby] `EntityDecl#unlink` on a parameter entity declaration no longer causes a double free, which aborted the process when the document was freed, and no longer drops a general entity of the same name from `DTD#entities`. The bug is in libxml2 v2.13.0 through v2.15.1; Nokogiri has vendored an affected version since v1.17.0. Nokogiri now works around it, and the vendored libxml2 is patched with the upstream fix from v2.15.2. (#3797) @flavorjones
 * [CRuby] An unlinked `EntityDecl` no longer leaks its original value, URI, external ID and system ID when its document is freed. With a system libxml2 older than v2.13.1, the original value and URI still leak. (#3798) @flavorjones
 * [CRuby] `EntityDecl#unlink` after `DTD#unlink` no longer causes a double free, which aborted the process when the document was freed. (#3798) @flavorjones
+* [CRuby] `EntityReference#add_child` and the other methods that add a child to an `EntityReference` now raise `ArgumentError`. Previously the new node was inserted into the DTD and could leak. (#3798) @flavorjones
+* [CRuby] `EntityReference#content=` now does nothing. Previously it removed the entity declaration and the nodes after it from the DTD, and with libxml2 v2.12 or earlier it also freed the declaration. (#3798) @flavorjones
 
 
 
