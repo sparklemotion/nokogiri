@@ -63,7 +63,9 @@ jobs:
             precommand: ""
           - url: https://github.com/SAML-Toolkits/ruby-saml
             name: ruby-saml
-            command: "bundle exec rake test MT_COMPAT=t"
+            # TODO: drop the rexml pin once ruby-saml's test suite passes without it.
+            # https://github.com/SAML-Toolkits/ruby-saml/blob/7c7dccd3c18768e54b6fc56522d6d5d8dfb79bd8/test/metadata_test.rb#L389
+            command: "bundle add rexml --version '< 3.4.5' && bundle exec rake test MT_COMPAT=t"
             ruby: "3.2"
             precommand: ""
           - url: https://github.com/sparklemotion/mechanize
