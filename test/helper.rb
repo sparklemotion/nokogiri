@@ -156,6 +156,13 @@ module Nokogiri
 
       validation[range, times]
     end
+
+    # Asserts the exponent of a power fit, which is about 1 for linear work and about 2 for
+    # quadratic work. Use it where samples are short enough that GC noise makes a linear R**2
+    # threshold flaky.
+    def assert_subquadratic(&work)
+      assert_performance(->(range, times) { assert_operator(fit_power(range, times)[1], :<, 1.5) }, &work)
+    end
   end
 
   # rubocop:disable Style/ClassVars

@@ -104,7 +104,11 @@ module Nokogiri
         else
           wrapper_doc = XML::Document.parse("<root>#{tags}</root>", nil, nil, options)
           self.errors = wrapper_doc.errors
-          wrapper_doc.xpath("/root/node()")
+          # Iterate the children rather than query "/root/node()": sorting an XPath result into
+          # document order is quadratic in the length of a run of non-element siblings.
+          Array(wrapper_doc.root&.children).reject do |child|
+            child.type == Node::XINCLUDE_START || child.type == Node::XINCLUDE_END
+          end
         end
         children.each { |child| child.parent = self }
       end

@@ -63,6 +63,23 @@ module Nokogiri
           assert_match(/^<div>/, fragment.to_s)
         end
 
+        def test_fragment_keeps_content_of_every_body
+          fragment = Nokogiri::HTML4::DocumentFragment.parse("a</body> <body>b")
+          assert_equal("ab", fragment.text.delete(" "))
+        end
+
+        def test_body_fragment_keeps_every_body
+          input = "<body>a</body></html><body>b</body>"
+          bodies = Nokogiri::HTML4::Document.parse("<html><body>#{input}").xpath("/html/body")
+          fragment = Nokogiri::HTML4::DocumentFragment.parse(input)
+          assert_equal(bodies.map { |body| [body.name, body.text] }, fragment.children.map { |child| [child.name, child.text] })
+        end
+
+        def test_fragment_with_document_encoding_that_cannot_parse_the_wrapper
+          assert_kind_of(Nokogiri::HTML4::DocumentFragment, Nokogiri::HTML4::DocumentFragment.parse("x", "UTF-32"))
+          assert_kind_of(Nokogiri::HTML4::DocumentFragment, Nokogiri::HTML4::DocumentFragment.parse("<body>x", "UTF-32"))
+        end
+
         def test_fragment_should_have_document
           fragment = Nokogiri::HTML4::DocumentFragment.new(html)
           assert_equal(html, fragment.document)

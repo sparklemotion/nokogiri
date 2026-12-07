@@ -15,6 +15,19 @@ module Nokogiri
           assert_equal("bar", doc.children[0].content)
         end
 
+        def test_parse_keeps_top_level_entity_references
+          fragment = Nokogiri::XML::DocumentFragment.parse("a&nbsp;b")
+          assert_equal(fragment.to_xml, Nokogiri::XML("<root/>").root.fragment("a&nbsp;b").to_xml)
+        end
+
+        def test_parse_with_top_level_xinclude
+          skip_unless_libxml2("XInclude is specific to the libxml2 C extension")
+
+          href = Pathname.new(ASSETS_DIR).join("to_be_xincluded.xml").relative_path_from(Dir.pwd)
+          fragment = Nokogiri::XML::DocumentFragment.parse(%(<xi:include href="#{href}" xmlns:xi="http://www.w3.org/2001/XInclude"/>), &:xinclude)
+          assert_equal(["included"], fragment.children.map(&:name))
+        end
+
         def test_fragment_is_relative
           doc      = Nokogiri::XML('<root><a xmlns="blah" /></root>')
           ctx      = doc.root.child
