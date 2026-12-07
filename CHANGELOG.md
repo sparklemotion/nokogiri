@@ -6,6 +6,16 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 
 ## next / unreleased
 
+### Security
+
+* [CRuby] (Medium) `HTML4::DocumentFragment.parse` and `XML::DocumentFragment.parse` without a context node no longer take quadratic time on input with many consecutive top-level comments, processing instructions or text nodes. See [GHSA-v6f4-g4fj-6x42](https://github.com/sparklemotion/nokogiri/security/advisories/GHSA-v6f4-g4fj-6x42) for more information.
+
+
+### Changed
+
+* `XML::DocumentFragment.parse` without a context node now keeps top-level entity references, as fragments parsed with a context node (for example by `Node#fragment`) and entity references inside elements already did. Previously it dropped them. (#3804) @flavorjones
+
+
 ### Fixed
 
 * [CRuby] `HTML4::ElementDescription#required_attributes` no longer crashes or returns a truncated list with libxml2 < 2.14, including the vendored libxml2 v2.13.9. Previously it ended the loop over the required attributes when the deprecated attribute list ended, so `meta`, `map`, `param`, `style`, `textarea`, `optgroup` and `bdo`, which have no deprecated attributes, dereferenced a null pointer, and `img` returned only `src`. This has been broken since v1.5.0 (2011). (#3757) @Priyank-gouda678
