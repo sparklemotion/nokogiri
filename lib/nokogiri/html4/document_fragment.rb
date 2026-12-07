@@ -149,14 +149,14 @@ module Nokogiri
           self.errors = document.errors - preexisting_errors
         else
           # This is a horrible hack, but I don't care
-          path = if /^\s*?<body/i.match?(input)
-            "/html/body"
-          else
-            "/html/body/node()"
-          end
+          body_tag = /^\s*?<body/i.match?(input)
 
           temp_doc = HTML4::Document.parse("<html><body>#{input}", nil, document.encoding, options)
-          temp_doc.xpath(path).each { |child| child.parent = self }
+          bodies = temp_doc.xpath("/html/body")
+          # Iterate the children rather than query "/html/body/node()": sorting an XPath result into
+          # document order is quadratic in the length of a run of non-element siblings.
+          nodes = body_tag ? bodies : bodies.flat_map { |body| body.children.to_a }
+          nodes.each { |child| child.parent = self }
           self.errors = temp_doc.errors
         end
         children

@@ -6,6 +6,11 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 
 ## next / unreleased
 
+### Security
+
+* [CRuby] (Medium) `HTML4::DocumentFragment.parse` and `XML::DocumentFragment.parse` without a context node no longer take quadratic time on input with many consecutive top-level comments, processing instructions or text nodes. See [GHSA-v6f4-g4fj-6x42](https://github.com/sparklemotion/nokogiri/security/advisories/GHSA-v6f4-g4fj-6x42) for more information.
+
+
 ### Dependencies
 
 * [CRuby] Vendored libxml2 is updated to [v2.14.6](https://gitlab.gnome.org/GNOME/libxml2/-/releases/v2.14.6), from v2.13.8. libxml2 v2.14 includes changes to more closely adhere to the HTML5 parser spec. Notably, the content of `iframe` and `noframes` tags is now treated as raw text, where previously it was parsed as PCDATA.
@@ -14,6 +19,7 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 
 ### Changed
 
+* `XML::DocumentFragment.parse` without a context node now keeps top-level entity references, as fragments parsed with a context node (for example by `Node#fragment`) and entity references inside elements already did. Previously it dropped them. (#3804) @flavorjones
 * The unused constant `Struct::HTMLElementDescription` is no longer defined. (#3432, #3433) @viralpraxis
 
 
