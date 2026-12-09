@@ -278,6 +278,19 @@ describe Nokogiri::CSS do
           assert_equal("empty", result.first["class"])
         end
 
+        it "ignores comments and processing instructions when matching :empty" do
+          doc = subject_class.parse(<<~HTML)
+            <div>
+              <p id="empty"></p>
+              <p id="comment"><!-- ignored --></p>
+              <p id="pi"><?ignored value?></p>
+              <p id="space"><!-- ignored --> </p>
+              <p id="element"><span></span></p>
+            </div>
+          HTML
+          assert_equal(["empty", "comment", "pi"], doc.css("p:empty").map { |node| node["id"] })
+        end
+
         it "selects parent" do
           result = subject.css("p:parent")
           assert_equal(5, result.size)
