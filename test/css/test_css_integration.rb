@@ -120,6 +120,18 @@ describe Nokogiri::CSS do
       )
     end
 
+    it "uses XML entity replacement text when matching :empty" do
+      doc = Nokogiri::XML(<<~XML)
+        <!DOCTYPE root [<!ENTITY word "hello"><!ENTITY blank "">]>
+        <root>
+          <p id="word">&word;</p>
+          <p id="after-comment"><!-- ignored -->&word;</p>
+          <p id="blank">&blank;</p>
+        </root>
+      XML
+      assert_equal(["blank"], doc.css("p:empty").map { |node| node["id"] })
+    end
+
     doctypes = [Nokogiri::XML::Document, Nokogiri::HTML4::Document]
     doctypes << Nokogiri::HTML5::Document if defined?(Nokogiri::HTML5::Document)
 
