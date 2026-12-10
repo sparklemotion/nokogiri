@@ -1020,13 +1020,7 @@ else
             "iso8859x=yes",
           ]
           options += if mswin_legacy_p
-            [
-              "legacy=yes",
-              "http=yes",
-              "zlib=yes",
-              "include=#{mswin_zlib_recipe.path}/include",
-              "lib=#{mswin_zlib_recipe.path}/lib",
-            ]
+            ["legacy=yes", "http=yes", "zlib=yes"]
           else
             ["legacy=no", "http=no", "zlib=no"]
           end
@@ -1047,8 +1041,20 @@ else
           File.exist?(File.join(work_path, "win32", "config.msvc"))
         end
 
+        # configure.js would append its include= and lib= options to INCLUDE and LIB, behind any
+        # zlib already found there (setup-ruby puts vcpkg's DLL build first), so prepend ours.
+        def mswin_compile_env
+          return {} unless mswin_legacy_p
+
+          {
+            "INCLUDE" => [File.join(mswin_zlib_recipe.path, "include"), ENV["INCLUDE"]].compact.join(";"),
+            "LIB" => [File.join(mswin_zlib_recipe.path, "lib"), ENV["LIB"]].compact.join(";"),
+          }
+        end
+
         def compile
-          execute("compile", "nmake /nologo /f Makefile.msvc libxmla", cd: File.join(work_path, "win32"))
+          execute("compile", "nmake /nologo /f Makefile.msvc libxmla",
+            cd: File.join(work_path, "win32"), env: mswin_compile_env)
         end
 
         def install
