@@ -36,5 +36,7 @@ noko_init_test_global_handlers(void)
 {
   VALUE mNokogiriTest = rb_define_module_under(mNokogiri, "Test");
 
+  rb_gc_register_address(&foreign_error_handler_block);
+
   rb_define_singleton_method(mNokogiriTest, "__foreign_error_handler", rb_foreign_error_handler, 0);
 }
