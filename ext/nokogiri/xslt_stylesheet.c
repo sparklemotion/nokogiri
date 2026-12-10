@@ -416,10 +416,17 @@ rb_xslt_stylesheet_transform(int argc, VALUE *argv, VALUE self)
     rb_jump_tag(function_call.exception_state);
   }
 
-  parse_error_occurred = (Qfalse == rb_funcall(rb_error_str, rb_intern("empty?"), 0));
+  parse_error_occurred = RSTRING_LEN(rb_error_str) > 0;
 
   if (parse_error_occurred) {
+    if (c_result_document) {
+      xmlFreeDoc(c_result_document);
+    }
     rb_exc_raise(rb_exc_new3(rb_eRuntimeError, rb_error_str));
+  }
+
+  if (c_result_document == NULL) {
+    rb_raise(rb_eRuntimeError, "could not perform xslt transform on document");
   }
 
   return noko_xml_document_wrap((VALUE)0, c_result_document) ;
