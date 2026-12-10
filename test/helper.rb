@@ -81,6 +81,10 @@ module Nokogiri
       skip(msg) unless Nokogiri.uses_libxml?
     end
 
+    def skip_if_libxml2_lacks_iconv(msg = "libxml2 without iconv does not pass this test")
+      skip(msg) if Nokogiri.uses_libxml? && !Nokogiri::VersionInfo.instance.libxml2_has_iconv?
+    end
+
     def skip_unless_libxml2_patch(patch_name)
       patch_dir = File.join(__dir__, "..", "patches", "libxml2")
       if File.directory?(patch_dir) && !File.exist?(File.join(patch_dir, patch_name))
