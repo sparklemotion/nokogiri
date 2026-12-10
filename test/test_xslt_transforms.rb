@@ -455,6 +455,36 @@ module Nokogiri
         end
       end
 
+      describe "xsl:message" do
+        let(:stylesheet) do
+          Nokogiri::XSLT(<<~XSL)
+            <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+              <xsl:template match="/">
+                <out>
+                  <xsl:if test="//empty"><xsl:message terminate="yes"/></xsl:if>
+                  <xsl:if test="//note"><xsl:message>just a note</xsl:message></xsl:if>
+                </out>
+              </xsl:template>
+            </xsl:stylesheet>
+          XSL
+        end
+
+        it "raises when the message text is non-empty" do
+          skip_unless_libxml2("JRuby uses Xalan, not libxslt")
+
+          e = assert_raises(RuntimeError) { stylesheet.transform(Nokogiri::XML("<a><note/></a>")) }
+          expected = truffleruby_system_libraries? ? "xslt_generic_error_handler: %s" : "just a note"
+          assert_includes(e.message, expected)
+        end
+
+        it "raises when an empty message terminates the transform" do
+          skip_unless_libxml2("JRuby uses Xalan, not libxslt")
+
+          e = assert_raises(RuntimeError) { stylesheet.transform(Nokogiri::XML("<a><empty/></a>")) }
+          assert_match(/could not perform xslt transform/, e.message)
+        end
+      end
+
       describe "DEFAULT_XSLT parse options" do
         it "is the union of DEFAULT_XML and libxslt's XSLT_PARSE_OPTIONS" do
           xslt_parse_options = Nokogiri::XML::ParseOptions.new.noent.dtdload.dtdattr.nocdata
