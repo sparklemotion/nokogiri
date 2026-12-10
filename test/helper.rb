@@ -96,6 +96,26 @@ module Nokogiri
       skip(msg) unless Nokogiri.jruby?
     end
 
+    # Asserts that the block leaves libxml2's global error handler as it found it, so that a later
+    # libxml2 error does not reach an errors array belonging to a call in the block.
+    def assert_global_error_handler_untouched_by
+      skip_unless_libxml2("libxml2's global error handler is specific to CRuby")
+
+      doc = Nokogiri::XML("<a/>")
+      report_a_global_error = -> { doc.write_to(StringIO.new, encoding: "not-an-encoding") }
+      Nokogiri::Test.__foreign_error_handler { @fake_error_handler_called = true }
+
+      report_a_global_error.call
+      skip("this libxml2 does not report an unknown output encoding") unless @fake_error_handler_called
+      @fake_error_handler_called = false
+
+      yield
+
+      report_a_global_error.call
+      assert(@fake_error_handler_called, "the global error handler should still be installed")
+      @fake_error_handler_called = false
+    end
+
     def truffleruby_system_libraries?
       RUBY_ENGINE == "truffleruby" && !Nokogiri::PACKAGED_LIBRARIES
     end

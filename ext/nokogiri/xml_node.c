@@ -2316,6 +2316,11 @@ in_context(VALUE self, VALUE _str, VALUE _options)
 
   Noko_Node_Get_Struct(self, xmlNode, node);
 
+  /* convert the arguments before the error handler is installed, because these can raise */
+  int c_options     = (int)NUM2INT(_options);
+  const char *c_str = StringValuePtr(_str);
+  int c_str_len     = (int)RSTRING_LEN(_str);
+
   doc = DOC_RUBY_OBJECT(node->doc);
   err = rb_iv_get(doc, "@errors");
   doc_is_empty = (node->doc->children == NULL) ? 1 : 0;
@@ -2330,9 +2335,7 @@ in_context(VALUE self, VALUE _str, VALUE _options)
    *
    * http://git.gnome.org/browse/libxml2/tree/parser.c#n13177
    * */
-  error = xmlParseInNodeContext(node, StringValuePtr(_str),
-                                (int)RSTRING_LEN(_str),
-                                (int)NUM2INT(_options), &list);
+  error = xmlParseInNodeContext(node, c_str, c_str_len, c_options, &list);
 
   /* xmlParseInNodeContext should not mutate the original document or node,
    * so reassigning these pointers should be OK.  The reason we're reassigning

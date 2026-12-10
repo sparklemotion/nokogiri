@@ -380,10 +380,13 @@ noko_xml_document_s_read_io(VALUE rb_class,
   libxmlStructuredErrorHandlerState handler_state;
   VALUE rb_errors = rb_ary_new();
 
-  noko__structured_error_func_save_and_set(&handler_state, (void *)rb_errors, noko__error_array_pusher);
-
+  /* convert the arguments before the error handler is installed, because these can raise */
   const char *c_url    = NIL_P(rb_url)      ? NULL : StringValueCStr(rb_url);
   const char *c_enc    = NIL_P(rb_encoding) ? NULL : StringValueCStr(rb_encoding);
+  int c_options        = (int)NUM2INT(rb_options);
+
+  noko__structured_error_func_save_and_set(&handler_state, (void *)rb_errors, noko__error_array_pusher);
+
   noko_io_read_reset_exception();
   xmlDocPtr c_document = xmlReadIO(
                            (xmlInputReadCallback)noko_io_read_protected,
@@ -391,7 +394,7 @@ noko_xml_document_s_read_io(VALUE rb_class,
                            (void *)rb_io,
                            c_url,
                            c_enc,
-                           (int)NUM2INT(rb_options)
+                           c_options
                          );
   VALUE rb_io_read_exception = noko_io_read_take_exception();
 
@@ -434,13 +437,17 @@ noko_xml_document_s_read_memory(VALUE rb_class,
   /* TODO: deprecate this method, parse should be the preferred entry point. then we can make this
      private. */
   VALUE rb_errors = rb_ary_new();
-  xmlSetStructuredErrorFunc((void *)rb_errors, noko__error_array_pusher);
 
-  const char *c_buffer = StringValuePtr(rb_input);
+  /* convert the arguments before the error handler is installed, because these can raise */
+  int c_options        = (int)NUM2INT(rb_options);
   const char *c_url    = NIL_P(rb_url)      ? NULL : StringValueCStr(rb_url);
   const char *c_enc    = NIL_P(rb_encoding) ? NULL : StringValueCStr(rb_encoding);
+  const char *c_buffer = StringValuePtr(rb_input);
   int c_buffer_len     = (int)RSTRING_LEN(rb_input);
-  xmlDocPtr c_document = xmlReadMemory(c_buffer, c_buffer_len, c_url, c_enc, (int)NUM2INT(rb_options));
+
+  xmlSetStructuredErrorFunc((void *)rb_errors, noko__error_array_pusher);
+
+  xmlDocPtr c_document = xmlReadMemory(c_buffer, c_buffer_len, c_url, c_enc, c_options);
 
   xmlSetStructuredErrorFunc(NULL, NULL);
 
@@ -554,16 +561,17 @@ noko_xml_document__create_entity(int argc, VALUE *argv, VALUE rb_document)
 
   libxmlStructuredErrorHandlerState handler_state;
   VALUE rb_errors = rb_ary_new();
+
+  /* convert the arguments before the error handler is installed, because these can raise */
+  int c_type               = (int)(NIL_P(rb_type) ? XML_INTERNAL_GENERAL_ENTITY : NUM2INT(rb_type));
+  const xmlChar *c_name    = (const xmlChar *)(NIL_P(rb_name) ? NULL : StringValueCStr(rb_name));
+  const xmlChar *c_ext_id  = (const xmlChar *)(NIL_P(rb_ext_id) ? NULL : StringValueCStr(rb_ext_id));
+  const xmlChar *c_sys_id  = (const xmlChar *)(NIL_P(rb_sys_id) ? NULL : StringValueCStr(rb_sys_id));
+  const xmlChar *c_content = (const xmlChar *)(NIL_P(rb_content) ? NULL : StringValueCStr(rb_content));
+
   noko__structured_error_func_save_and_set(&handler_state, (void *)rb_errors, noko__error_array_pusher);
 
-  xmlEntityPtr c_entity = xmlAddDocEntity(
-                            c_document,
-                            (xmlChar *)(NIL_P(rb_name) ? NULL : StringValueCStr(rb_name)),
-                            (int)(NIL_P(rb_type) ? XML_INTERNAL_GENERAL_ENTITY : NUM2INT(rb_type)),
-                            (xmlChar *)(NIL_P(rb_ext_id) ? NULL : StringValueCStr(rb_ext_id)),
-                            (xmlChar *)(NIL_P(rb_sys_id) ? NULL : StringValueCStr(rb_sys_id)),
-                            (xmlChar *)(NIL_P(rb_content) ? NULL : StringValueCStr(rb_content))
-                          );
+  xmlEntityPtr c_entity = xmlAddDocEntity(c_document, c_name, c_type, c_ext_id, c_sys_id, c_content);
 
   noko__structured_error_func_restore(&handler_state);
 
