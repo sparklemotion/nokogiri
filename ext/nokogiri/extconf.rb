@@ -466,10 +466,13 @@ def process_recipe(name, version, static_p, cross_p, cacheable_p = true)
 
     if mswin?
       # mini_portile2 shells out to `xzcat` to extract .tar.xz archives, which generally does not
-      # exist on mswin systems. bsdtar, which ships with Windows 10 and later, handles
-      # xz-compressed archives natively. It is named by path because a GNU tar from MSYS2 or Git
-      # for Windows earlier in PATH reads the drive letter of an absolute path as a remote host.
+      # exist on mswin systems, so use the bsdtar that ships with Windows instead. That bsdtar hung
+      # on .tar.xz archives on the windows-2022 runner, so mini_portile2's way is kept wherever
+      # `xzcat` exists. bsdtar is named by path because a GNU tar from MSYS2 or Git for Windows
+      # earlier in PATH reads the drive letter of an absolute path as a remote host.
       def recipe.tar_command(file, target)
+        return super if file.end_with?(".xz") && which("xzcat")
+
         [File.join(ENV.fetch("SystemRoot", "C:/Windows"), "System32", "tar.exe"), "xf", file, "-C", target]
       end
     end
