@@ -149,6 +149,163 @@ module Nokogiri
           assert_raises(interrupt) { parser.parse_io(interrupting_io.call("<root>")) }
         end
 
+        describe "when a handler method raises" do
+          let(:error_class) { Class.new(StandardError) }
+          let(:handler) do
+            Class.new(Doc) do
+              def initialize(error)
+                @error = error
+                super()
+              end
+
+              def comment(string)
+                raise @error
+              end
+            end.new(error_class)
+          end
+          let(:parser) { Nokogiri::XML::SAX::Parser.new(handler) }
+
+          it "propagates the exception and calls no more handler methods" do
+            assert_raises(error_class) do
+              parser.parse("<root><!-- stop --><child/></root>")
+            end
+
+            assert_equal([["root", []]], handler.start_elements)
+            refute(handler.end_document_called)
+          end
+
+          it "propagates a throw" do
+            handler.define_singleton_method(:comment) { |_| throw(:stop) }
+
+            catch(:stop) do
+              parser.parse("<root><!-- stop --><child/></root>")
+              flunk("expected the handler to throw")
+            end
+
+            refute(handler.end_document_called)
+          end
+
+          it "propagates the exception from the error handler" do
+            handler.define_singleton_method(:error) { |message| raise(Nokogiri::XML::SyntaxError, message) }
+
+            assert_raises(Nokogiri::XML::SyntaxError) { parser.parse("<root></wrong>") }
+
+            refute(handler.end_document_called)
+          end
+
+          it "reads no more input after a handler throws inside entity content" do
+            xml = %(<!DOCTYPE root [<!ENTITY e "<inner/>">]><root>&e;#{"<child/>" * 1000}</root>)
+            input = StringIO.new(xml)
+            reads_after_throw = 0
+            thrown = false
+            io = Object.new
+            io.define_singleton_method(:read) do |length|
+              reads_after_throw += 1 if thrown
+              input.read(length)
+            end
+            handler.define_singleton_method(:start_element) do |name, _attrs = []|
+              if name == "inner"
+                thrown = true
+                throw(:stop)
+              end
+            end
+
+            catch(:stop) { parser.parse_io(io) }
+
+            assert(thrown)
+            assert_equal(0, reads_after_throw)
+          end
+
+          [:raise, :throw].each do |exit_by|
+            it "reads no more input after the error handler exits by #{exit_by}" do
+              error = error_class
+              xml = "<root><a></b>" + "<child/>" * 20_000 + "</root>"
+              input = StringIO.new(xml)
+              reads_after_exit = 0
+              exited = false
+              io = Object.new
+              io.define_singleton_method(:read) do |length|
+                reads_after_exit += 1 if exited
+                input.read(length)
+              end
+              handler.define_singleton_method(:error) do |_message|
+                exited = true
+                (exit_by == :raise) ? raise(error) : throw(:stop)
+              end
+
+              catch(:stop) do
+                parser.parse_io(io)
+              rescue error
+                nil
+              end
+
+              assert(exited)
+              assert_equal(0, reads_after_exit)
+            end
+          end
+
+          it "does not stop another parse that shares the parser" do
+            if Gem::Requirement.new("< 3.4.0").satisfied_by?(Gem::Version.new(RUBY_VERSION))
+              skip("valgrind reports invalid reads in Ruby's GC after a fiber switch on Ruby < 3.4")
+            end
+
+            error = error_class
+            handler.define_singleton_method(:start_element) do |name, _attrs = []|
+              (Thread.current[:start_elements] ||= []) << name
+              Fiber.yield if name == "pause"
+              raise(error) if name == "boom"
+            end
+            handler.define_singleton_method(:end_document) { Thread.current[:end_document_called] = true }
+
+            raising_parse = Fiber.new do
+              assert_raises(error_class) { parser.parse("<a><pause/><boom/></a>") }
+            end
+            other_parse = Fiber.new do
+              parser.parse("<b><pause/><x/><y/></b>")
+              [Thread.current[:start_elements], Thread.current[:end_document_called]]
+            end
+
+            raising_parse.resume
+            other_parse.resume
+            raising_parse.resume
+            start_elements, end_document_called = other_parse.resume
+
+            assert_equal(["b", "pause", "x", "y"], start_elements)
+            assert(end_document_called)
+          end
+
+          it "propagates the exception after a nested parse exits without returning" do
+            error = error_class
+            sax_parser = parser
+            exit_class = Class.new(Exception) # rubocop:disable Lint/InheritException
+            failing_io = Object.new
+            failing_io.define_singleton_method(:read) { |_length| raise(exit_class) }
+            handler.define_singleton_method(:start_element) do |name, _attrs = []|
+              case name
+              when "nest"
+                begin
+                  sax_parser.parse_io(failing_io)
+                rescue exit_class
+                  nil
+                end
+              when "boom"
+                GC.start
+                raise(error)
+              end
+            end
+
+            assert_raises(error_class) { parser.parse("<root><nest/><boom/><after/></root>") }
+          end
+
+          it "lets the parser parse again" do
+            assert_raises(error_class) { parser.parse("<root><!-- stop --></root>") }
+
+            parser.parse("<root><child/></root>")
+
+            assert(handler.end_document_called)
+          end
+        end
+
         it "preserves the order of namespace decls" do
           parser.parse(<<~XML)
             <root xmlns:foo='http://foo.example.com/' xmlns='http://example.com/'>
