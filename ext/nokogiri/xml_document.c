@@ -60,6 +60,15 @@ mark(void *data)
   if (tuple) {
     rb_gc_mark(tuple->doc);
     rb_gc_mark(tuple->node_cache);
+
+    /*
+     *  Each of these Ruby objects is still referenced by the _private pointer of a node in this
+     *  document, which GC compaction cannot update. Mark them here, which also pins them.
+     */
+    rb_gc_mark(tuple->reparented_node_wrappers);
+    for (long j = 0; j < RARRAY_LEN(tuple->reparented_node_wrappers); j++) {
+      rb_gc_mark(RARRAY_AREF(tuple->reparented_node_wrappers, j));
+    }
   }
 }
 
@@ -155,20 +164,27 @@ static void
 _xml_document_data_ptr_set(VALUE rb_document, xmlDocPtr c_document)
 {
   nokogiriTuplePtr tuple;
+  VALUE rb_node_cache, rb_reparented_node_wrappers;
 
   assert(DATA_PTR(rb_document) == NULL);
   assert(c_document->_private == NULL);
 
   DATA_PTR(rb_document) = c_document;
 
+  rb_node_cache = rb_ary_new();
+  rb_reparented_node_wrappers = rb_ary_new();
+
   tuple = (nokogiriTuplePtr)ruby_xmalloc(sizeof(nokogiriTuple));
   tuple->doc = rb_document;
   tuple->unlinkedNodes = st_init_numtable_with_size(128);
-  tuple->node_cache = rb_ary_new();
+  tuple->node_cache = rb_node_cache;
+  tuple->reparented_node_wrappers = rb_reparented_node_wrappers;
 
   c_document->_private = tuple ;
 
-  rb_iv_set(rb_document, "@node_cache", tuple->node_cache);
+  rb_iv_set(rb_document, "@node_cache", rb_node_cache);
+
+  RB_GC_GUARD(rb_reparented_node_wrappers);
 
   return;
 }

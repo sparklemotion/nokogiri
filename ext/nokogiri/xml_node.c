@@ -398,6 +398,15 @@ ok:
    *  might be a duplicate (see above) or might be the result of merging
    *  adjacent text nodes.
    */
+  if (original_reparentee != reparentee && (VALUE)original_reparentee->_private == reparentee_obj) {
+    /*
+     *  the original stays rooted in its document's unlinked-node table, and its _private still
+     *  points at the Ruby object, which now wraps the copy. that document must mark the Ruby
+     *  object so that GC can neither free nor move it, because GC compaction only updates the
+     *  _private pointer of the copy.
+     */
+    rb_ary_push(DOC_REPARENTED_NODE_WRAPPERS(original_reparentee->doc), reparentee_obj);
+  }
   DATA_PTR(reparentee_obj) = reparented ;
   reparented_obj = noko_xml_node_wrap(Qnil, reparented);
 

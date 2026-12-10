@@ -42,13 +42,25 @@ static void
 xml_node_set_mark(void *data)
 {
   xmlNodeSetPtr node_set = data;
+  xmlNodePtr c_node;
   VALUE rb_node;
   int jnode;
 
   for (jnode = 0; jnode < node_set->nodeNr; jnode++) {
-    rb_node = ruby_object_get(node_set->nodeTab[jnode]);
+    c_node = node_set->nodeTab[jnode];
+
+    rb_node = ruby_object_get(c_node);
     if (rb_node) {
       rb_gc_mark(rb_node);
+    }
+
+    /*
+     *  a node moved into another document leaves its original behind in this set. the original's
+     *  Ruby object, if it still has one, now wraps the copy and marks the other document. mark the
+     *  original's document too. namespaces are skipped: xmlNs has no doc member.
+     */
+    if (!NOKOGIRI_NAMESPACE_EH(c_node) && c_node->doc && DOC_RUBY_OBJECT_TEST(c_node->doc)) {
+      rb_gc_mark(DOC_RUBY_OBJECT(c_node->doc));
     }
   }
 }

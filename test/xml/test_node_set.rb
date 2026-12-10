@@ -1054,6 +1054,51 @@ module Nokogiri
             assert_equal(doc1, node_set[0].document)
             assert_equal(doc2, node_set[1].document)
           end
+
+          it "holds the inserted nodes after the set is added to another document" do
+            target = Nokogiri::XML("<root/>")
+            node_set = Nokogiri::XML::NodeSet.new(target)
+
+            refute_valgrind_errors(yield_on_jruby: true) do
+              20.times do |i|
+                node_set += Nokogiri::XML("<items>#{"<item>#{i}</item>" * 50}</items>").css("item")
+              end
+
+              target.root << node_set
+
+              # try to get the source documents collected and their memory reused
+              GC.start
+              Array.new(20_000) { |j| "y" * (100 + j % 400) }
+              GC.start
+            end
+
+            assert_equal(1000, node_set.length)
+            assert_equal(target.root.children.to_a, node_set.to_a)
+            assert(node_set.all? { |node| node.document.equal?(target) })
+          end
+
+          it "keeps text nodes readable after the set is added to another document" do
+            skip_unless_libxml2("JRuby moves the node instead of copying it")
+
+            target = Nokogiri::XML("<root/>")
+            node_set = Nokogiri::XML::NodeSet.new(target)
+
+            refute_valgrind_errors do
+              20.times do |i|
+                node_set += Nokogiri::XML("<items>#{"<item>#{i}</item>" * 50}</items>").xpath("//item/text()")
+              end
+
+              target.root << node_set
+
+              # try to get the source documents collected and their memory reused
+              GC.start
+              Array.new(20_000) { |j| "y" * (100 + j % 400) }
+              GC.start
+            end
+
+            assert_equal(1000, node_set.length)
+            assert_equal(target.root.content, node_set.map(&:content).join)
+          end
         end
 
         describe "empty sets" do
