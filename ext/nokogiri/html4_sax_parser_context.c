@@ -66,17 +66,17 @@ noko_html4_sax_parser_context__parse_with(VALUE rb_context, VALUE rb_sax_parser)
 
   ctxt = noko_xml_sax_parser_context_unwrap(rb_context);
   sax = noko_xml_sax_parser_unwrap(rb_sax_parser);
+  noko_xml_sax_parse_check_not_parsing(ctxt);
 
   ctxt->sax = sax;
   ctxt->userData = ctxt; /* so we can use libxml2/SAX2.c handlers if we want to */
-  ctxt->_private = (void *)rb_sax_parser;
 
   xmlSetStructuredErrorFunc(NULL, NULL);
 
-  /* although we're calling back into Ruby here, we don't need to worry about exceptions, because we
-   * don't have any cleanup to do. The only memory we need to free is handled by
-   * xml_sax_parser_context_type_free */
+  nokogiriSaxParse parse;
+  noko_xml_sax_parse_begin(&parse, rb_sax_parser, ctxt);
   htmlParseDocument(ctxt);
+  noko_xml_sax_parse_end(&parse);
 
   return Qnil;
 }

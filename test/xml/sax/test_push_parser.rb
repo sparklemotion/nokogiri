@@ -275,4 +275,77 @@ describe Nokogiri::XML::SAX::PushParser do
     assert_equal [["p", [["id", "asdf&asdf"]]]], parser.document.start_elements
     assert_equal "Paragraph 1 & 2", parser.document.data.join.strip
   end
+
+  it "propagates an exception from a handler method and calls no more handler methods" do
+    skip_unless_libxml2("JRuby calls handler methods on another thread and does not raise their exceptions from write")
+
+    error_class = Class.new(StandardError)
+    handler = Class.new(Nokogiri::SAX::TestCase::Doc) do
+      define_method(:comment) { |_| raise error_class }
+    end.new
+    parser = Nokogiri::XML::SAX::PushParser.new(handler)
+
+    assert_raises(error_class) do
+      parser.write("<root><!-- stop --><child/></root>", true)
+    end
+
+    refute_includes(handler.start_elements.map(&:first), "child")
+    refute(handler.end_document_called)
+  end
+
+  it "keeps the RECOVER option that a handler method sets" do
+    skip_unless_libxml2("JRuby delivers no events after the mismatched end tag")
+
+    push_parser = nil
+    handler = Class.new(Nokogiri::SAX::TestCase::Doc) do
+      define_method(:start_element) do |name, attrs = []|
+        super(name, attrs)
+        push_parser.options |= Nokogiri::XML::ParseOptions::RECOVER if name == "b"
+      end
+    end.new
+    push_parser = Nokogiri::XML::SAX::PushParser.new(handler)
+
+    push_parser << "<a><b/>"
+    push_parser << "<c></d><e/>"
+    push_parser << "</a>"
+    push_parser.finish
+
+    assert_includes(handler.start_elements.map(&:first), "e")
+    assert(handler.end_document_called)
+  end
+
+  [0, Nokogiri::XML::ParseOptions::RECOVER].each do |options|
+    it "refuses a later write after a handler method raises (options=#{options})" do
+      skip_unless_libxml2("JRuby calls handler methods on another thread and does not raise their exceptions from write")
+
+      error_class = Class.new(StandardError)
+      handler = Class.new(Nokogiri::SAX::TestCase::Doc) do
+        define_method(:comment) { |_| raise error_class }
+      end.new
+      parser = Nokogiri::XML::SAX::PushParser.new(handler)
+      parser.options = options
+
+      assert_raises(error_class) { parser << "<root><!-- stop --><child/>" }
+
+      e = assert_raises(RuntimeError) { parser.finish }
+      assert_match(/handler raised/, e.message)
+      refute(handler.end_document_called)
+    end
+  end
+
+  it "refuses a later write after a handler method raises in a frozen parser" do
+    skip_unless_libxml2("JRuby calls handler methods on another thread and does not raise their exceptions from write")
+
+    error_class = Class.new(StandardError)
+    handler = Class.new(Nokogiri::SAX::TestCase::Doc) do
+      define_method(:comment) { |_| raise error_class }
+    end.new
+    parser = Nokogiri::XML::SAX::PushParser.new(handler).freeze
+
+    assert_raises(error_class) { parser << "<root><!-- stop --><child/>" }
+
+    e = assert_raises(RuntimeError) { parser.finish }
+    assert_match(/handler raised/, e.message)
+    refute(handler.end_document_called)
+  end
 end
