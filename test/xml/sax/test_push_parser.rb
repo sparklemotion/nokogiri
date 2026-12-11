@@ -275,4 +275,22 @@ describe Nokogiri::XML::SAX::PushParser do
     assert_equal [["p", [["id", "asdf&asdf"]]]], parser.document.start_elements
     assert_equal "Paragraph 1 & 2", parser.document.data.join.strip
   end
+
+  it "stops expanding nested entities" do
+    xml = <<~XML
+      <?xml version="1.0"?>
+      <!DOCTYPE root [
+        <!ENTITY e0 "#{"x" * 100}">
+        <!ENTITY e1 "#{"&e0;" * 10}">
+        <!ENTITY e2 "#{"&e1;" * 10}">
+        <!ENTITY e3 "#{"&e2;" * 10}">
+        <!ENTITY e4 "#{"&e3;" * 10}">
+        <!ENTITY e5 "#{"&e4;" * 10}">
+      ]>
+      <root>&e5;</root>
+    XML
+
+    parser = Nokogiri::XML::SAX::PushParser.new(Nokogiri::XML::SAX::Document.new)
+    assert_raises(Nokogiri::XML::SyntaxError) { parser.write(xml, true) }
+  end
 end

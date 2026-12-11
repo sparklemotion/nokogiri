@@ -862,4 +862,42 @@ class Nokogiri::XML::TestReader < Nokogiri::TestCase
       Nokogiri::XML::Reader.from_io(io).each { |node| node.inner_xml }
     end
   end
+
+  def test_nested_entity_expansion_is_limited
+    xml = <<~XML
+      <?xml version="1.0"?>
+      <!DOCTYPE root [
+        <!ENTITY e0 "#{"x" * 100}">
+        <!ENTITY e1 "#{"&e0;" * 10}">
+        <!ENTITY e2 "#{"&e1;" * 10}">
+        <!ENTITY e3 "#{"&e2;" * 10}">
+        <!ENTITY e4 "#{"&e3;" * 10}">
+        <!ENTITY e5 "#{"&e4;" * 10}">
+      ]>
+      <root>&e5;</root>
+    XML
+
+    value_length = 0
+    assert_raises(Nokogiri::XML::SyntaxError) do
+      Nokogiri::XML::Reader(xml).each { |node| value_length += node.value.to_s.length }
+    end
+
+    assert_operator(value_length, :<, 2_000_000)
+  end
+
+  def test_default_attribute_copies_are_limited
+    skip if Nokogiri.uses_libxml?("< 2.11") # libxml2 v2.11.0 reworked its entity amplification checks
+
+    xml = <<~XML
+      <?xml version="1.0"?>
+      <!DOCTYPE root [
+        <!ATTLIST a x CDATA "#{"x" * 10_000}">
+      ]>
+      <root>#{"<a/>" * 2_000}</root>
+    XML
+
+    assert_raises(Nokogiri::XML::SyntaxError) do
+      Nokogiri::XML::Reader(xml).each { |node| node.attributes }
+    end
+  end
 end

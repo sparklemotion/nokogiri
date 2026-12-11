@@ -2,6 +2,8 @@ package nokogiri.internals;
 
 import org.apache.xerces.parsers.SAXParser;
 import org.apache.xerces.xni.Augmentations;
+import org.apache.xerces.xni.QName;
+import org.apache.xerces.xni.XMLAttributes;
 import org.apache.xerces.xni.XNIException;
 
 /**
@@ -14,11 +16,29 @@ public class XmlSaxParser extends SAXParser
 {
 
   protected XmlDeclHandler xmlDeclHandler = null;
+  private final NokogiriEntityManager entityManager;
 
   public
   XmlSaxParser()
   {
-    super();
+    this(new NokogiriXmlConfiguration());
+  }
+
+  private
+  XmlSaxParser(NokogiriXmlConfiguration configuration)
+  {
+    super(configuration);
+    entityManager = configuration.getEntityManager();
+    fConfiguration.setFeature(NOTIFY_BUILTIN_REFS, true);
+  }
+
+  // Xerces' emptyElement calls startElement, so this also charges empty elements.
+  @Override
+  public void
+  startElement(QName element, XMLAttributes attributes, Augmentations augs) throws XNIException
+  {
+    entityManager.chargeDefaultedAttributes(attributes);
+    super.startElement(element, attributes, augs);
   }
 
   public void
