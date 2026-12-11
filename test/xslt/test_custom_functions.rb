@@ -126,6 +126,135 @@ module Nokogiri
         assert_match(/FOO/, result.css("title").first.text)
       end
 
+      describe "node-sets and the XPath context document" do
+        before { skip_unless_libxml2("java version doesn't support this feature") }
+
+        let(:other_document) { Nokogiri.XML("<x><y/><y/></x>") }
+
+        let(:functions) do
+          other_document = self.other_document
+
+          Class.new do
+            def count(nodes)
+              nodes.length
+            end
+
+            def describe(*args)
+              args.map(&:inspect).join(",")
+            end
+
+            def array(_string)
+              []
+            end
+
+            define_method(:other_nodes) do |_string|
+              other_document.xpath("//y")
+            end
+          end
+        end
+
+        def stylesheet(body, top: "")
+          Nokogiri.XSLT(<<~EOXSL, "http://e.org/functions" => functions)
+            <xsl:stylesheet version="1.0"
+              xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+              xmlns:f="http://e.org/functions"
+              xmlns:exsl="http://exslt.org/common"
+              extension-element-prefixes="f exsl">
+              #{top}
+              <xsl:key name="k" match="i" use="."/>
+              <xsl:variable name="fragment"><i>a</i><i>b</i></xsl:variable>
+              <xsl:template match="/"><o>#{body}</o></xsl:template>
+            </xsl:stylesheet>
+          EOXSL
+        end
+
+        def transform_for_each(select, expression, document: Nokogiri.XML("<root/>"))
+          stylesheet(<<~EOXSL).transform(document)
+            <xsl:for-each select="#{select}">
+              <c><xsl:value-of select="#{expression}"/></c>
+            </xsl:for-each>
+          EOXSL
+        end
+
+        def transform_in_fragment(expression)
+          transform_for_each("exsl:node-set($fragment)/i", expression)
+        end
+
+        describe "in the input document" do
+          it "accepts a returned Array" do
+            result = transform_for_each("/root", "count(f:array('x'))")
+
+            assert_equal(["0"], result.css("c").map(&:text))
+          end
+        end
+
+        describe "in another document that Ruby owns" do
+          it "passes a node-set argument" do
+            result = transform_for_each("f:other_nodes('x')", "f:count(../y)")
+
+            assert_equal(["2", "2"], result.css("c").map(&:text))
+          end
+
+          it "accepts a returned Array" do
+            result = transform_for_each("f:other_nodes('x')", "count(f:array('x'))")
+
+            assert_equal(["0", "0"], result.css("c").map(&:text))
+          end
+        end
+
+        describe "in a result tree fragment" do
+          it "passes string, number and boolean arguments" do
+            result = transform_in_fragment("f:describe(string(.), 1, true())")
+
+            assert_equal(['"a",1.0,true', '"b",1.0,true'], result.css("c").map(&:text))
+          end
+
+          it "accepts a returned NodeSet" do
+            result = transform_in_fragment("count(f:other_nodes('x'))")
+
+            assert_equal(["2", "2"], result.css("c").map(&:text))
+          end
+
+          it "raises when passed a node-set argument" do
+            e = assert_raises(RuntimeError) { transform_in_fragment("f:describe('x', ../i)") }
+            assert_match(/pass a node-set to the Ruby function 'describe'.*no Ruby object/, e.message)
+          end
+
+          it "raises when passed a node-set argument after key() has used the fragment" do
+            e = assert_raises(RuntimeError) { transform_in_fragment("f:count(key('k', 'a'))") }
+            assert_match(/pass a node-set to the Ruby function 'count'/, e.message)
+          end
+
+          it "raises when the function returns an Array" do
+            e = assert_raises(RuntimeError) { transform_in_fragment("count(f:array('x'))") }
+            assert_match(/return an Array from the Ruby function 'array'.*no Ruby object/, e.message)
+          end
+        end
+
+        describe "in a document loaded by document()" do
+          it "raises when passed a node-set argument" do
+            e = assert_raises(RuntimeError) do
+              Dir.chdir(ASSETS_DIR) do
+                transform_for_each("document('address_book.xml')/*/*", "f:count(../*)")
+              end
+            end
+            assert_match(/pass a node-set to the Ruby function 'count'/, e.message)
+          end
+        end
+
+        describe "in the copy of the input document that the transform makes for xsl:strip-space" do
+          it "raises when passed a node-set argument" do
+            doc = Nokogiri.XML("<root>\n  <i>a</i>\n</root>")
+            doc.root.children.to_a # wrap the blank text nodes, so the transform copies the document
+
+            e = assert_raises(RuntimeError) do
+              stylesheet("<xsl:value-of select='f:count(//i)'/>", top: '<xsl:strip-space elements="*"/>').transform(doc)
+            end
+            assert_match(/pass a node-set to the Ruby function 'count'/, e.message)
+          end
+        end
+      end
+
       describe "when a function raises" do
         before { skip_unless_libxml2("the C extension's handling of a raise") }
 
