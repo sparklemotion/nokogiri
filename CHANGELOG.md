@@ -9,6 +9,7 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 ### Security
 
 * [CRuby] (Medium) `HTML4::DocumentFragment.parse` and `XML::DocumentFragment.parse` without a context node no longer take quadratic time on input with many consecutive top-level comments, processing instructions or text nodes. See [GHSA-v6f4-g4fj-6x42](https://github.com/sparklemotion/nokogiri/security/advisories/GHSA-v6f4-g4fj-6x42) for more information.
+* [JRuby] (High) `XML::SAX::Parser`, `XML::SAX::PushParser` and `XML::Reader` now limit entity expansion as libxml2 does on CRuby. The parser reports an error once the text from entities and default attribute values, plus 20 characters for each reference or value, exceeds 1,000,000 characters and five times the length of the input read so far. Previously a document of a few hundred bytes could expand to billions of characters. See [GHSA-m2m9-x8hc-cr69](https://github.com/sparklemotion/nokogiri/security/advisories/GHSA-m2m9-x8hc-cr69) for more information.
 
 
 ### Dependencies
