@@ -442,6 +442,41 @@ class TestMemoryUsage < Nokogiri::TestCase
       end
     end
 
+    describe "when a SAX handler method raises" do
+      let(:handler) do
+        Class.new(Nokogiri::XML::SAX::Document) do
+          def comment(_string)
+            raise "boom"
+          end
+        end.new
+      end
+      let(:xml) { "<root><!--" + ("c" * 10_000) + "--></root>" }
+
+      it "XML::SAX::Parser doesn't leak" do
+        memwatch(__method__) do
+          assert_raises(RuntimeError) { Nokogiri::XML::SAX::Parser.new(handler).parse(xml) }
+        end
+      end
+
+      it "HTML4::SAX::Parser doesn't leak" do
+        memwatch(__method__) do
+          assert_raises(RuntimeError) { Nokogiri::HTML4::SAX::Parser.new(handler).parse(xml) }
+        end
+      end
+
+      it "XML::SAX::PushParser doesn't leak" do
+        memwatch(__method__) do
+          assert_raises(RuntimeError) { Nokogiri::XML::SAX::PushParser.new(handler).write(xml, true) }
+        end
+      end
+
+      it "HTML4::SAX::PushParser doesn't leak" do
+        memwatch(__method__) do
+          assert_raises(RuntimeError) { Nokogiri::HTML4::SAX::PushParser.new(handler).write(xml, true) }
+        end
+      end
+    end
+
     describe "when an IO's read raises an exception that is not a StandardError" do
       # https://github.com/sparklemotion/nokogiri/issues/3721
       let(:interrupt) { Class.new(Exception) } # rubocop:disable Lint/InheritException

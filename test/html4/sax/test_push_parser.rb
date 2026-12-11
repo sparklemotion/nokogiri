@@ -66,4 +66,56 @@ describe Nokogiri::HTML4::SAX::PushParser do
   it :test_default_options do
     assert_equal(0, parser.options)
   end
+
+  it "propagates an exception from a handler method and calls no more handler methods" do
+    skip_unless_libxml2("JRuby calls handler methods on another thread and does not raise their exceptions from write")
+
+    error_class = Class.new(StandardError)
+    handler = Class.new(Nokogiri::SAX::TestCase::Doc) do
+      define_method(:comment) { |_| raise error_class }
+    end.new
+    parser = Nokogiri::HTML4::SAX::PushParser.new(handler)
+
+    assert_raises(error_class) do
+      parser.write("<html><body><!-- stop --><p>hello</p></body></html>", true)
+    end
+
+    refute_includes(handler.start_elements.map(&:first), "p")
+    refute(handler.end_document_called)
+  end
+
+  [0, Nokogiri::XML::ParseOptions::RECOVER].each do |options|
+    it "refuses a later write after a handler method raises (options=#{options})" do
+      skip_unless_libxml2("JRuby calls handler methods on another thread and does not raise their exceptions from write")
+
+      error_class = Class.new(StandardError)
+      handler = Class.new(Nokogiri::SAX::TestCase::Doc) do
+        define_method(:comment) { |_| raise error_class }
+      end.new
+      parser = Nokogiri::HTML4::SAX::PushParser.new(handler)
+      parser.options = options
+
+      assert_raises(error_class) { parser << "<html><body><!-- stop --><p>hello</p>" }
+
+      e = assert_raises(RuntimeError) { parser.finish }
+      assert_match(/handler raised/, e.message)
+      refute(handler.end_document_called)
+    end
+  end
+
+  it "refuses a later write after a handler method raises in a frozen parser" do
+    skip_unless_libxml2("JRuby calls handler methods on another thread and does not raise their exceptions from write")
+
+    error_class = Class.new(StandardError)
+    handler = Class.new(Nokogiri::SAX::TestCase::Doc) do
+      define_method(:comment) { |_| raise error_class }
+    end.new
+    parser = Nokogiri::HTML4::SAX::PushParser.new(handler).freeze
+
+    assert_raises(error_class) { parser << "<html><body><!-- stop --><p>hello</p>" }
+
+    e = assert_raises(RuntimeError) { parser.finish }
+    assert_match(/handler raised/, e.message)
+    refute(handler.end_document_called)
+  end
 end

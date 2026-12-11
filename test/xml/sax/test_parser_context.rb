@@ -225,5 +225,31 @@ module Nokogiri::XML::SAX
         assert(pc.recovery)
       end
     end
+
+    it "refuses to parse while it is already parsing" do
+      skip_unless_libxml2("JRuby raises its own error for a nested parse")
+
+      reentry_error = nil
+      ctx = nil
+      handler = Class.new(Nokogiri::SAX::TestCase::Doc) do
+        define_method(:start_element) do |name, attrs = []|
+          super(name, attrs)
+          if name == "b"
+            begin
+              ctx.parse_with(Nokogiri::XML::SAX::Parser.new(Nokogiri::XML::SAX::Document.new))
+            rescue RuntimeError => e
+              reentry_error = e
+            end
+          end
+        end
+      end.new
+      ctx = ParserContext.memory("<a><b/><c/></a>")
+
+      ctx.parse_with(Nokogiri::XML::SAX::Parser.new(handler))
+
+      assert_match(/already parsing/, reentry_error&.message)
+      assert_equal(["a", "b", "c"], handler.start_elements.map(&:first))
+      assert(handler.end_document_called)
+    end
   end
 end

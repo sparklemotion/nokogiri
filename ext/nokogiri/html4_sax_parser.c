@@ -8,12 +8,10 @@ static void
 noko_html4_sax_parser_start_document(void *ctx)
 {
   xmlParserCtxtPtr ctxt = (xmlParserCtxtPtr)ctx;
-  VALUE self = (VALUE)ctxt->_private;
-  VALUE doc = rb_iv_get(self, "@document");
 
   xmlSAX2StartDocument(ctx);
 
-  rb_funcall(doc, id_start_document, 0);
+  noko_xml_sax_parser_call_handler(ctxt, id_start_document, 0, NULL);
 }
 
 static VALUE
