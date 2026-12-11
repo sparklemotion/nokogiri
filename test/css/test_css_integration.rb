@@ -120,6 +120,18 @@ describe Nokogiri::CSS do
       )
     end
 
+    it "uses XML entity replacement text when matching :empty" do
+      doc = Nokogiri::XML(<<~XML)
+        <!DOCTYPE root [<!ENTITY word "hello"><!ENTITY blank "">]>
+        <root>
+          <p id="word">&word;</p>
+          <p id="after-comment"><!-- ignored -->&word;</p>
+          <p id="blank">&blank;</p>
+        </root>
+      XML
+      assert_equal(["blank"], doc.css("p:empty").map { |node| node["id"] })
+    end
+
     doctypes = [Nokogiri::XML::Document, Nokogiri::HTML4::Document]
     doctypes << Nokogiri::HTML5::Document if defined?(Nokogiri::HTML5::Document)
 
@@ -276,6 +288,19 @@ describe Nokogiri::CSS do
           result = subject.css("p:empty")
           assert_equal(1, result.size, "unexpected number of rows returned: '#{result.inner_text}'")
           assert_equal("empty", result.first["class"])
+        end
+
+        it "ignores comments and processing instructions when matching :empty" do
+          doc = subject_class.parse(<<~HTML)
+            <div>
+              <p id="empty"></p>
+              <p id="comment"><!-- ignored --></p>
+              <p id="pi"><?ignored value?></p>
+              <p id="space"><!-- ignored --> </p>
+              <p id="element"><span></span></p>
+            </div>
+          HTML
+          assert_equal(["empty", "comment", "pi"], doc.css("p:empty").map { |node| node["id"] })
         end
 
         it "selects parent" do
