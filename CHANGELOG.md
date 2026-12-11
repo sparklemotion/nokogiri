@@ -35,6 +35,13 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 * CSS `an+b` arguments now handle `n-b` and `-n-b` without a leading number (`:nth-child(n-1)` matched nothing), and the `odd`/`even` keywords and the `n` are matched case-insensitively (`:nth-child(ODD)` matched nothing, `:nth-child(2N+1)` raised `Racc::ParseError`). (#3780, #3781) @bardrop
 * [CRuby] Fix compilation of the vendored libgumbo on OpenBSD, broken since v1.19.5 because OpenBSD defines `__malloc` as a macro. (#3758) @flavorjones
 * [CRuby] `XML::Schema.from_document` no longer frees comment and processing-instruction nodes that Ruby has wrapped. Previously the Ruby objects were left pointing at freed memory. `from_document` now parses a copy of the document whenever Ruby has wrapped any of its nodes. (#3782) @flavorjones
+* [CRuby] `EntityDecl#unlink` on a parameter entity declaration no longer causes a double free, which aborted the process when the document was freed, and no longer drops a general entity of the same name from `DTD#entities`. The bug is in libxml2 v2.13.0 through v2.15.1; Nokogiri has vendored an affected version since v1.17.0. Nokogiri now works around it, and the vendored libxml2 is patched with the upstream fix from v2.15.2. (#3797) @flavorjones
+* [CRuby] An unlinked `EntityDecl` no longer leaks its original value, URI, external ID and system ID when its document is freed. With a system libxml2 older than v2.13.1, the original value and URI still leak. (#3798) @flavorjones
+* [CRuby] `EntityDecl#unlink` after `DTD#unlink` no longer causes a double free, which aborted the process when the document was freed. (#3798) @flavorjones
+* [CRuby] `ElementDecl#unlink` and `AttributeDecl#unlink` after `DTD#unlink` no longer cause a double free, and adding a node to the content of an entity declaration in an unlinked DTD no longer causes a use after free, when the document is freed. (#3798) @flavorjones
+* [CRuby] `EntityReference#add_child` and the other methods that add a child to an `EntityReference` now raise `ArgumentError`. Previously the new node was inserted into the DTD and could leak. (#3798) @flavorjones
+* [CRuby] `EntityReference#content=` now does nothing. Previously it removed the entity declaration and the nodes after it from the DTD, and with libxml2 v2.12 or earlier it also freed the declaration. (#3798) @flavorjones
+* [CRuby] With a node deregister callback registered, as libxml-ruby before v3.0.0 does, freeing a document in which one entity refers to another no longer raises `SystemStackError`. (#3798) @flavorjones
 
 
 

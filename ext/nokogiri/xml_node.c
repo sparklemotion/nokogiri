@@ -262,7 +262,6 @@ reparent_node_with(VALUE pivot_obj, VALUE reparentee_obj, pivot_reparentee_func 
         }
         break;
       case XML_DOCUMENT_FRAG_NODE:
-      case XML_ENTITY_REF_NODE:
       case XML_ELEMENT_NODE:
         switch (reparentee->type) {
           case XML_ELEMENT_NODE:
@@ -994,12 +993,37 @@ rb_xml_node_initialize_copy_with_args(VALUE rb_self, VALUE rb_other, VALUE rb_le
  *
  * Unlink this node from its current context.
  */
+/*
+ * xmlUnlinkNode() looks for an entity declaration only in the tables of the document's internal
+ * and external subsets, so it misses a declaration whose DTD was unlinked. In libxml2 v2.13.0
+ * through v2.15.1, it also removes a parameter entity from the wrong table.
+ */
+static void
+unlink_node_from_parent(xmlNodePtr node)
+{
+  if (node->type == XML_ENTITY_DECL && node->parent && node->parent->type == XML_DTD_NODE) {
+    xmlEntityPtr entity = (xmlEntityPtr)node;
+    xmlDtdPtr dtd = (xmlDtdPtr)node->parent;
+    xmlHashTablePtr table;
+
+    if (entity->etype == XML_INTERNAL_PARAMETER_ENTITY || entity->etype == XML_EXTERNAL_PARAMETER_ENTITY) {
+      table = (xmlHashTablePtr)dtd->pentities;
+    } else {
+      table = (xmlHashTablePtr)dtd->entities;
+    }
+    if (table && xmlHashLookup(table, entity->name) == entity) {
+      xmlHashRemoveEntry(table, entity->name, NULL);
+    }
+  }
+  xmlUnlinkNode(node);
+}
+
 static VALUE
 unlink_node(VALUE self)
 {
   xmlNodePtr node;
   Noko_Node_Get_Struct(self, xmlNode, node);
-  xmlUnlinkNode(node);
+  unlink_node_from_parent(node);
   noko_xml_document_pin_node(node);
   return self;
 }
@@ -1568,10 +1592,15 @@ set_native_content(VALUE self, VALUE content)
   xmlNodePtr node, child, next ;
   Noko_Node_Get_Struct(self, xmlNode, node);
 
+  /* an entity reference's children belong to the entity declaration */
+  if (node->type == XML_ENTITY_REF_NODE) {
+    return content;
+  }
+
   child = node->children;
   while (NULL != child) {
     next = child->next ;
-    xmlUnlinkNode(child) ;
+    unlink_node_from_parent(child) ;
     noko_xml_document_pin_node(child);
     child = next ;
   }

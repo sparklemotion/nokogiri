@@ -1,0 +1,29 @@
+commit 2e55fbde
+Author: Mike Dalessio <mike@37signals.com>
+Date:   2026-02-07 16:53:02 -0500
+
+    Fix xmlRemoveEntity removing from wrong hash table
+    
+    `xmlRemoveEntity` looked up parameter entities in `pentities` but then
+    incorrectly removed from `entities`, leaving the parameter entity
+    orphaned in `pentities` and potentially corrupting a same-named
+    general entity.
+
+diff --git a/tree.c b/tree.c
+index e4fd0d6e..ef63a68d 100644
+--- a/tree.c
++++ b/tree.c
+@@ -2445,11 +2445,11 @@ xmlRemoveEntity(xmlEntityPtr ent) {
+                (ent->etype == XML_EXTERNAL_PARAMETER_ENTITY)) {
+         if (intSubset != NULL) {
+             if (xmlHashLookup(intSubset->pentities, ent->name) == ent)
+-                xmlHashRemoveEntry(intSubset->entities, ent->name, NULL);
++                xmlHashRemoveEntry(intSubset->pentities, ent->name, NULL);
+         }
+         if (extSubset != NULL) {
+             if (xmlHashLookup(extSubset->pentities, ent->name) == ent)
+-                xmlHashRemoveEntry(extSubset->entities, ent->name, NULL);
++                xmlHashRemoveEntry(extSubset->pentities, ent->name, NULL);
+         }
+     }
+ }
