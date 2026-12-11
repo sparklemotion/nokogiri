@@ -187,6 +187,33 @@ noko_xml_xpath_context_register_variable(VALUE rb_context, VALUE name, VALUE val
 
 
 /*
+ *  Node-sets are wrapped with the Ruby object of the XPath context document, so a handler may take
+ *  a node-set argument or return an Array only when that document has one. In XSLT that document
+ *  may have none, for example a result tree fragment, a document loaded by document(), or the copy
+ *  of the input document that the transform makes for xsl:strip-space. libxslt stores its own
+ *  data in a result tree fragment's _private when key() is called on it, so a non-NULL _private
+ *  alone does not mean a Ruby object.
+ */
+static int
+_noko_xml_xpath_context__context_document_wrapped_p(xmlXPathParserContextPtr ctxt)
+{
+  xmlDocPtr c_document = ctxt->context->doc;
+
+  return c_document != NULL && DOC_RUBY_OBJECT_TEST(c_document) && !XSLT_IS_RES_TREE_FRAG(c_document);
+}
+
+NORETURN_DECL static void
+_noko_xml_xpath_context__raise_context_document_not_wrapped(xmlXPathParserContextPtr ctxt, const char *action)
+{
+  rb_raise(
+    rb_eRuntimeError,
+    "cannot %s the Ruby function '%s' while the XPath context document has no Ruby object, for example a result tree fragment",
+    action,
+    (const char *)ctxt->context->function
+  );
+}
+
+/*
  *  convert an XPath object into a Ruby object of the appropriate type.
  *  returns Qundef if no conversion was possible.
  */
@@ -194,9 +221,6 @@ static VALUE
 _noko_xml_xpath_context__xpath2ruby(xmlXPathObjectPtr c_xpath_object, xmlXPathContextPtr c_context)
 {
   VALUE rb_retval;
-
-  assert(c_context->doc);
-  assert(DOC_RUBY_OBJECT_TEST(c_context->doc));
 
   switch (c_xpath_object->type) {
     case XPATH_STRING:
@@ -236,13 +260,14 @@ Nokogiri_marshal_xpath_funcall_and_return_values(
   xmlNodeSetPtr c_node_set = NULL;
   xmlXPathObjectPtr c_xpath_object;
 
-  assert(ctxt->context->doc);
-  assert(DOC_RUBY_OBJECT_TEST(ctxt->context->doc));
-
   argv = ALLOCV_N(VALUE, argv_handle, argc);
 
   for (int j = argc - 1 ; j >= 0 ; --j) {
     c_xpath_object = valuePop(ctxt);
+    if (c_xpath_object->type == XPATH_NODESET && !_noko_xml_xpath_context__context_document_wrapped_p(ctxt)) {
+      xmlXPathFreeObject(c_xpath_object);
+      _noko_xml_xpath_context__raise_context_document_not_wrapped(ctxt, "pass a node-set to");
+    }
     argv[j] = _noko_xml_xpath_context__xpath2ruby(c_xpath_object, ctxt->context);
     if (argv[j] == Qundef) {
       argv[j] = NOKOGIRI_STR_NEW2(xmlXPathCastToString(c_xpath_object));
@@ -277,6 +302,9 @@ Nokogiri_marshal_xpath_funcall_and_return_values(
     case T_NIL:
       break;
     case T_ARRAY: {
+      if (!_noko_xml_xpath_context__context_document_wrapped_p(ctxt)) {
+        _noko_xml_xpath_context__raise_context_document_not_wrapped(ctxt, "return an Array from");
+      }
       VALUE construct_args[2] = { DOC_RUBY_OBJECT(ctxt->context->doc), rb_retval };
       rb_node_set = rb_class_new_instance(2, construct_args, cNokogiriXmlNodeSet);
       c_node_set = noko_xml_node_set_unwrap(rb_node_set);
