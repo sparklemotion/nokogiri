@@ -318,6 +318,8 @@ module Nokogiri
         describe "encoding" do
           describe "#fragment" do
             it "parses an encoded string" do
+              skip_if_libxml2_lacks_iconv
+
               input = "<div>こんにちは！</div>".encode("EUC-JP")
               fragment = Nokogiri::HTML4.fragment(input)
               assert_equal("EUC-JP", fragment.document.encoding)
@@ -335,6 +337,8 @@ module Nokogiri
 
           describe "#parse" do
             it "parses an encoded string" do
+              skip_if_libxml2_lacks_iconv
+
               input = "<div>こんにちは！</div>".encode("EUC-JP")
 
               fragment = Nokogiri::HTML4::DocumentFragment.parse(input)

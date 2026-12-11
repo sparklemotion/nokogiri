@@ -420,6 +420,37 @@ jobs:
       - run: bundle exec rake compile -- --${{matrix.sys}}-system-libraries
       - run: bundle exec rake test
 
+  mswin:
+    permissions:
+      contents: read
+    needs: ["basic"]
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ["mswin-3.4", "mswin-4.0"]
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: configure git crlf
+        run: |
+          git config --system core.autocrlf false
+          git config --system core.eol lf
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # zizmor: ignore[cache-poisoning] -- bundler cache is test tooling; branch-isolated so fork PRs cannot poison it # v1.345.0
+        with:
+          ruby-version: ${{matrix.ruby}}
+          bundler-cache: true
+          bundler: latest
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # zizmor: ignore[cache-poisoning] -- branch-isolated cache; fork PRs cannot write the base-branch cache and the key has no attacker-controllable component # v6.1.0
+        with:
+          path: ports
+          key: ports-mswin-${{hashFiles('dependencies.yml', 'patches/**/*.patch', 'ext/nokogiri/extconf.rb')}}
+      - run: bundle exec rake compile -- --disable-system-libraries
+      - run: bundle exec rake test
+
   jruby:
     permissions:
       contents: read

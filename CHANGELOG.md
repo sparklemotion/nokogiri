@@ -15,6 +15,12 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 
 * [CRuby] Vendored libxml2 is updated to [v2.14.6](https://gitlab.gnome.org/GNOME/libxml2/-/releases/v2.14.6), from v2.13.8. libxml2 v2.14 includes changes to more closely adhere to the HTML5 parser spec. Notably, the content of `iframe` and `noframes` tags is now treated as raw text, where previously it was parsed as PCDATA.
 * [CRuby] Update to rake-compiler-dock v1.9.1 for building precompiled native gems. (#3404, #3418) @flavorjones
+* [CRuby] Upgrade mini_portile2 dependency from `~> 2.8.2` to `~> 2.8.7`. ("ruby" platform gem only.) (#3809) @flavorjones
+
+
+### Improved
+
+* [CRuby] Nokogiri can now be built from source with the packaged libraries on Windows MSVC rubies (`x64-mswin64`), using `cl` and `nmake`. Note that libxml2 is built without iconv on this platform, so parsing and serializing documents in encodings other than UTF-8, UTF-16, US-ASCII, and ISO-8859-X is not supported. @hsbt
 
 
 ### Changed
