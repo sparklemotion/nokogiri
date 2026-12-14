@@ -178,6 +178,12 @@ CROSS_RUBIES = native_config["platforms"].flat_map do |platform|
 end
 RakeCompilerDock.set_ruby_cc_version(*native_config["rubies"])
 
+# The Ruby ABIs ("X.Y") we build a native gem for on a given platform.
+NATIVE_RUBIES = native_config["platforms"].to_h do |platform|
+  excluded = native_config["exclude"].select { |h| h["platform"] == platform }.map { |h| h["ruby"] }
+  [platform, native_config["rubies"] - excluded]
+end
+
 def java?
   RUBY_PLATFORM.include?("java")
 end
@@ -282,6 +288,9 @@ namespace "gem" do
     task plat do
       RakeCompilerDock.sh(<<~EOT, platform: plat, verbose: true)
         ruby -v &&
+        RUBYLIB=$(./scripts/fetch-rubygems) &&
+        export RUBYLIB &&
+        gem -v &&
         gem install bundler --no-document &&
         bundle &&
         bundle exec rake gem:#{plat}:builder MAKE='nice make -j`nproc`'
@@ -291,9 +300,23 @@ namespace "gem" do
     namespace plat do
       desc "build native gem for #{plat} platform (guest container)"
       task "builder" do
-        # use Task#invoke because the pkg/*gem task is defined at runtime
+        unless Gem::PackageTask.method_defined?(:content_addressable=)
+          abort("RubyGems #{Gem::VERSION} cannot build content-addressable gems. " \
+            "Load RubyGems 4.1 or later with `export RUBYLIB=$(./scripts/fetch-rubygems)`.")
+        end
+
+        # use Task#invoke because the pkg/*gem tasks are defined at runtime
         Rake::Task["native:#{plat}"].invoke
-        Rake::Task["pkg/#{NOKOGIRI_SPEC.full_name}-#{Gem::Platform.new(plat)}.gem"].invoke
+
+        # the multi-ABI gem, for RubyGems clients older than 4.1
+        gem_name = "#{NOKOGIRI_SPEC.full_name}-#{Gem::Platform.new(plat)}"
+        Rake::Task["pkg/#{gem_name}.gem"].invoke
+
+        # one content-addressable gem per Ruby ABI. Its file name has a hash in it, so build it
+        # through the stamp file that Gem::PackageTask writes for it.
+        NATIVE_RUBIES.fetch(plat).each do |ruby_abi|
+          Rake::Task["pkg/#{gem_name}-#{ruby_abi}.gem-built"].invoke
+        end
       end
     end
   end
@@ -409,6 +432,10 @@ else
     ext.cross_compile  = true
     ext.cross_platform = CROSS_RUBIES.map(&:platform).uniq
     ext.cross_config_options << "--enable-cross-build"
+    # Also build one native gem per Ruby ABI, named by its SHA-256 checksum. RubyGems 4.1 and later
+    # install these, and older clients keep using the multi-ABI gem. See
+    # https://blog.rubygems.org/2026/11/23/content-addressable-gems.html
+    ext.content_addressable = true
     ext.cross_compiling do |spec|
       spec.files.reject! { |path| File.fnmatch?("ports/*", path) }
       spec.files.reject! { |path| File.fnmatch?("gumbo-parser/**/*", path) }

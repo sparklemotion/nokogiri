@@ -72,7 +72,17 @@ puts "Testing '#{gemfile}' (#{gemspec.platform})"
 describe File.basename(gemfile) do
   let(:native_config) { YAML.load_file(File.join(__dir__, "..", "misc", "native.yml")) }
 
+  # A content-addressable gem pins required_ruby_version to a single Ruby ABI ("~> X.Y.0").
+  let(:single_ruby_abi) do
+    requirements = gemspec.required_ruby_version.requirements
+    if requirements.length == 1 && requirements.first.first == "~>"
+      requirements.first.last.segments.first(2).join(".")
+    end
+  end
+
   let(:supported_ruby_versions) do
+    next [single_ruby_abi] if single_ruby_abi
+
     versions = native_config["rubies"]
     native_config["exclude"].each do |h|
       versions -= [h["ruby"]] if h["platform"] == gemspec.platform.to_s
@@ -208,6 +218,15 @@ describe File.basename(gemfile) do
         actual.length,
         "did not expect extra shared library files",
       )
+    end
+
+    it "is named by the multi-ABI platform or a content address" do
+      basename = File.basename(gemfile, ".gem")
+      if single_ruby_abi
+        assert_match(/\A#{Regexp.escape("#{gemspec.name}-#{gemspec.version}")}-[0-9a-f]{8,64}\z/, basename)
+      else
+        assert_equal(gemspec.full_name, basename)
+      end
     end
 
     it "sets required_ruby_version appropriately" do

@@ -30,12 +30,18 @@ if [[ "${BUILD_NATIVE_GEM}" == "ruby" ]] ; then
 elif [[ "${BUILD_NATIVE_GEM}" == "java" ]] ; then
   bundle exec rake java gem
 else
+  # RubyGems 4.1 or later is needed to build the content-addressable gems
+  RUBYLIB=$(./scripts/fetch-rubygems)
+  export RUBYLIB
+  gem -v
   bundle exec rake gem:${BUILD_NATIVE_GEM}:builder
 fi
 
 chmod -v 664 ports/archives/* || true
 
-./scripts/test-gem-file-contents pkg/nokogiri*.gem
+for gem in pkg/nokogiri*.gem ; do
+  ./scripts/test-gem-file-contents ${gem}
+done
 
 mkdir -p ${OUTPUT_DIR}
 cp -v pkg/nokogiri*.gem ${OUTPUT_DIR}
