@@ -272,6 +272,21 @@ module Nokogiri
           assert_raises(TypeError) { Nokogiri::HTML4::SAX::Parser.new.parse_io(0xcafecafe) }
         end
 
+        it "propagates an exception from a handler method and calls no more handler methods" do
+          error_class = Class.new(StandardError)
+          handler = Class.new(Doc) do
+            define_method(:comment) { |_| raise error_class }
+          end.new
+          parser = Nokogiri::HTML4::SAX::Parser.new(handler)
+
+          assert_raises(error_class) do
+            parser.parse("<html><body><!-- stop --><p>hello</p></body></html>")
+          end
+
+          refute_includes(handler.start_elements.map(&:first), "p")
+          refute(handler.end_document_called)
+        end
+
         it "raises a non-standard error from the IO's read" do
           interrupt = Class.new(Exception) # rubocop:disable Lint/InheritException
           interrupting_io = lambda do |data|

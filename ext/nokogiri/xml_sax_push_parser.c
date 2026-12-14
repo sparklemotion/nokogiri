@@ -14,22 +14,10 @@ xml_sax_push_parser_free(void *data)
   }
 }
 
-/* The @sax_parser ivar marks the parser; libxml2 also retains its movable VALUE in _private. */
-static void
-_noko_xml_sax_push_parser_update_references(void *data)
-{
-  xmlParserCtxtPtr ctx = data;
-
-  if (ctx->_private) {
-    ctx->_private = (void *)rb_gc_location((VALUE)ctx->_private);
-  }
-}
-
 static const rb_data_type_t xml_sax_push_parser_type = {
   .wrap_struct_name = "xmlParserCtxt",
   .function = {
     .dfree = xml_sax_push_parser_free,
-    .dcompact = _noko_xml_sax_push_parser_update_references,
   },
   .flags = RUBY_TYPED_FREE_IMMEDIATELY | RUBY_TYPED_WB_PROTECTED,
 };
@@ -49,6 +37,19 @@ noko_xml_sax_push_parser_unwrap(VALUE rb_parser)
 }
 
 /*
+ * After a handler method raises, libxml2 has stopped the parser, so refuse later writes. Also refuse a
+ * write while the parser is already parsing.
+ */
+void
+noko_xml_sax_push_parser_check_stopped(xmlParserCtxtPtr ctxt)
+{
+  if (noko_xml_sax_parse_stopped_by_handler(ctxt)) {
+    rb_raise(rb_eRuntimeError, "parser is stopped because a SAX handler raised");
+  }
+  noko_xml_sax_parse_check_not_parsing(ctxt);
+}
+
+/*
  * Write +chunk+ to PushParser. +last_chunk+ triggers the end_document handle
  */
 static VALUE
@@ -57,8 +58,11 @@ noko_xml_sax_push_parser__native_write(VALUE self, VALUE _chunk, VALUE _last_chu
   xmlParserCtxtPtr ctx;
   const char *chunk  = NULL;
   int size            = 0;
+  int status          = 0;
+  nokogiriSaxParse parse;
 
   ctx = noko_xml_sax_push_parser_unwrap(self);
+  noko_xml_sax_push_parser_check_stopped(ctx);
 
   if (Qnil != _chunk) {
     chunk = StringValuePtr(_chunk);
@@ -67,7 +71,13 @@ noko_xml_sax_push_parser__native_write(VALUE self, VALUE _chunk, VALUE _last_chu
 
   xmlSetStructuredErrorFunc(NULL, NULL);
 
-  if (xmlParseChunk(ctx, chunk, size, Qtrue == _last_chunk ? 1 : 0)) {
+  noko_xml_sax_parse_begin(&parse, rb_iv_get(self, "@sax_parser"), ctx);
+
+  status = xmlParseChunk(ctx, chunk, size, Qtrue == _last_chunk ? 1 : 0);
+
+  noko_xml_sax_parse_end(&parse);
+
+  if (status) {
     if (!(xmlCtxtGetOptions(ctx) & XML_PARSE_RECOVER)) {
       xmlErrorConstPtr e = xmlCtxtGetLastError(ctx);
       noko__error_raise(NULL, e);
@@ -106,7 +116,6 @@ noko_xml_sax_push_parser__initialize_native(VALUE self, VALUE _xml_sax, VALUE _f
   }
 
   ctx->userData = ctx;
-  ctx->_private = (void *)_xml_sax;
 
   DATA_PTR(self) = ctx;
   return self;

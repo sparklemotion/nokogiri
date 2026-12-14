@@ -219,6 +219,19 @@ NOKOPUBFUN VALUE Nokogiri_wrap_xml_document(VALUE klass,
     xmlDocPtr doc); /* deprecated. use noko_xml_document_wrap() instead. */
 
 xmlSAXHandlerPtr noko_xml_sax_parser_unwrap(VALUE rb_sax_handler);
+typedef struct {
+  VALUE rb_sax_parser;
+  xmlParserCtxtPtr ctxt;
+  int recovery;
+  int exception_state;
+  VALUE rb_exception;
+} nokogiriSaxParse;
+void noko_xml_sax_parser_call_handler(xmlParserCtxtPtr ctxt, ID method, int argc, const VALUE *argv);
+void noko_xml_sax_parse_check_not_parsing(xmlParserCtxtPtr ctxt);
+void noko_xml_sax_parse_begin(nokogiriSaxParse *parse, VALUE rb_sax_parser, xmlParserCtxtPtr ctxt);
+void noko_xml_sax_parse_end(nokogiriSaxParse *parse);
+int noko_xml_sax_parse_stopped_by_handler(xmlParserCtxtPtr ctxt);
+void noko_xml_sax_push_parser_check_stopped(xmlParserCtxtPtr ctxt);
 
 xmlParserCtxtPtr noko_xml_sax_push_parser_unwrap(VALUE rb_parser);
 
