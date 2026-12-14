@@ -91,6 +91,16 @@ Development should be happening on `main`, which sets `Nokogiri::VERSION` to a d
 
 Patch releases should be made by cherry-picking commits from `main` onto the release branch (e.g., `v1.13.x`) in a pull request labeled `backport`.
 
+A patch release changes as little as possible. A release branch does not take:
+
+- a change to the version of a vendored library such as libxml2, even a minor version
+- a new native gem platform
+- the removal of a constant or a function
+- cleanup of the JRuby extension
+- a commit that changes only development tooling, style, or documentation
+
+Open one backport pull request for each original pull request. Its title is the original title after a prefix that names the release branch, for example `[v1.19.x backport] fix(html5): compile the vendored libgumbo on OpenBSD`.
+
 
 ## How to set up your local development environment
 
@@ -221,6 +231,23 @@ NOKOGIRI_TEST_GC_LEVEL=verify bundle exec rake compile test
 # run with GC "stress mode" on
 NOKOGIRI_TEST_GC_LEVEL=stress bundle exec rake compile test
 ```
+
+
+### TruffleRuby
+
+Compile against your system's libraries, then run the tests in a single process:
+
+``` sh
+bundle exec rake clean
+bundle exec rake compile -- --enable-system-libraries
+NCPU=1 bundle exec rake test
+```
+
+TruffleRuby has no `fork`, so the parallel test runner crashes when `NCPU` is greater than 1.
+
+If you install TruffleRuby with [mise](https://mise.jdx.dev/), set `MISE_RUBY_COMPILE=true` for the install. Without it, mise fails with "no precompiled ruby found".
+
+The compile replaces `lib/nokogiri/nokogiri.so`, so compile again when you go back to CRuby.
 
 
 ### libxml2 advanced usage
