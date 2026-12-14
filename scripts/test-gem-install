@@ -17,7 +17,8 @@ set -e -x -u
 
 pushd $GEMS_DIR
 
-  gemfile=$(ls *.gem | head -n1)
+  # skip the content-addressable gems, which have a hash in their file name and need RubyGems 4.1
+  gemfile=$(ls *.gem | grep -Ev -- '-[0-9a-f]{8,64}\.gem$' | head -n1)
   ls -l ${gemfile}
   gem install --no-document ${gemfile} -- ${INSTALL_FLAGS}
   gem list -d nokogiri
