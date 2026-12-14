@@ -91,13 +91,7 @@ Development should be happening on `main`, which sets `Nokogiri::VERSION` to a d
 
 Patch releases should be made by cherry-picking commits from `main` onto the release branch (e.g., `v1.13.x`) in a pull request labeled `backport`.
 
-A patch release changes as little as possible. A release branch does not take:
-
-- a change to the version of a vendored library such as libxml2, even a minor version
-- a new native gem platform
-- the removal of a constant or a function
-- cleanup of the JRuby extension
-- a commit that changes only development tooling, style, or documentation
+A patch release does not remove a constant or a function.
 
 Open one backport pull request for each original pull request. Its title is the original title after a prefix that names the release branch, for example `[v1.19.x backport] fix(html5): compile the vendored libgumbo on OpenBSD`.
 
