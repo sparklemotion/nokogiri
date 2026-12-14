@@ -91,7 +91,7 @@ Development should be happening on `main`, which sets `Nokogiri::VERSION` to a d
 
 Patch releases should be made by cherry-picking commits from `main` onto the release branch (e.g., `v1.13.x`) in a pull request labeled `backport`.
 
-A patch release does not remove a constant or a function.
+A patch release has no breaking changes. See the [Semantic Versioning Policy](README.md#semantic-versioning-policy) in the README.
 
 Open one backport pull request for each original pull request. Its title is the original title after a prefix that names the release branch, for example `[v1.19.x backport] fix(html5): compile the vendored libgumbo on OpenBSD`.
 
