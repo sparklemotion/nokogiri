@@ -861,6 +861,47 @@ module Nokogiri
           end
         end
 
+        describe "creating a cycle in the graph by replacing a descendant with its ancestor" do
+          it "leaves the document unchanged" do
+            doc = Nokogiri::XML("<root xmlns:a='http://a'><y/></root>")
+            root = doc.root
+            assert_raises(RuntimeError) do
+              doc.at_xpath("//y").replace(root)
+            end
+            assert_same(root, doc.root, "document lost its root element")
+            assert_equal(["y"], doc.root.children.map(&:name))
+            assert_equal({ "xmlns:a" => "http://a" }, root.namespaces)
+          end
+        end
+
+        describe "reparenting an element from another document" do
+          it "does not leave the original node pointing at the moved Ruby object" do
+            skip("JRuby does not store Ruby wrappers in the underlying nodes") if Nokogiri.jruby?
+
+            doc1 = Nokogiri::XML("<r><y/></r>")
+            doc2 = Nokogiri::XML("<body><div/></body>")
+            doc3 = Nokogiri::XML("<z/>")
+            y = doc1.at_xpath("//y")
+            body = doc2.root
+            div = doc2.at_xpath("//div")
+            frag = doc3.fragment("")
+
+            frag.add_child(y)
+            div.add_child(frag)
+            begin
+              y.add_child(body)
+            rescue RuntimeError
+              # fine, as long as the parent chain below is not a cycle
+            end
+
+            # walk the parent chain one step at a time so a cycle fails the test rather than hanging it
+            chain = []
+            node = body
+            chain << node while chain.length < 10 && (node = node.parent)
+            assert_operator(chain.length, :<, 10, "parent chain of body does not terminate")
+          end
+        end
+
         # https://github.com/sparklemotion/nokogiri/issues/3459
         describe "reparenting with duplicate namespace prefixes" do
           it "stitches together ok" do

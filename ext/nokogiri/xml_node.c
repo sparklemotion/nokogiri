@@ -201,11 +201,11 @@ xmlReplaceNodeWrapper(xmlNodePtr pivot, xmlNodePtr new_node)
 
 
 static void
-raise_if_ancestor_of_self(xmlNodePtr self)
+raise_if_ancestor_of(xmlNodePtr node, xmlNodePtr descendant)
 {
-  for (xmlNodePtr ancestor = self->parent ; ancestor ; ancestor = ancestor->parent) {
-    if (self == ancestor) {
-      rb_raise(rb_eRuntimeError, "cycle detected: node '%s' is an ancestor of itself", self->name);
+  for (xmlNodePtr ancestor = descendant ; ancestor ; ancestor = ancestor->parent) {
+    if (node == ancestor) {
+      rb_raise(rb_eRuntimeError, "cycle detected: node '%s' is an ancestor of itself", node->name);
     }
   }
 }
@@ -301,6 +301,9 @@ reparent_node_with(VALUE pivot_obj, VALUE reparentee_obj, pivot_reparentee_func 
   }
 
 ok:
+  /* if the reparentee would become its own ancestor, raise before the tree is modified */
+  raise_if_ancestor_of(reparentee, parent);
+
   original_reparentee = reparentee;
 
   if (reparentee->doc != pivot->doc || reparentee->type == XML_TEXT_NODE) {
@@ -320,7 +323,7 @@ ok:
      *  uninteresting libxml2 implementation detail). as a result, we cannot
      *  reparent the actual reparentee, so we reparent a duplicate.
      */
-    if (reparentee->type == XML_TEXT_NODE && reparentee->_private) {
+    if (reparentee->_private) {
       /*
        *  additionally, since we know this C struct isn't going to be related to
        *  a Ruby object anymore, let's break the relationship on this end as
@@ -402,9 +405,6 @@ ok:
   reparented_obj = noko_xml_node_wrap(Qnil, reparented);
 
   rb_funcall(reparented_obj, id_decorate_bang, 0);
-
-  /* if we've created a cycle, raise an exception */
-  raise_if_ancestor_of_self(reparented);
 
   relink_namespace(reparented);
 
