@@ -40,6 +40,7 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 * CSS `an+b` arguments now handle `n-b` and `-n-b` without a leading number (`:nth-child(n-1)` matched nothing), and the `odd`/`even` keywords and the `n` are matched case-insensitively (`:nth-child(ODD)` matched nothing, `:nth-child(2N+1)` raised `Racc::ParseError`). (#3780, #3781) @bardrop
 * [CRuby] Fix compilation of the vendored libgumbo on OpenBSD, broken since v1.19.5 because OpenBSD defines `__malloc` as a macro. (#3758) @flavorjones
 * [CRuby] `XML::Schema.from_document` no longer frees comment and processing-instruction nodes that Ruby has wrapped. Previously the Ruby objects were left pointing at freed memory. `from_document` now parses a copy of the document whenever Ruby has wrapped any of its nodes. (#3782) @flavorjones
+* [CRuby] Fix two hangs in node reparenting. Reparenting a node under one of its own descendants (for example `child.replace(ancestor)`) now raises `RuntimeError` "cycle detected" before the tree is modified, where previously the document was left with a parent cycle and later traversals such as `Node#namespaces` never returned. Reparenting an element from another document now clears the wrapper pointer on the original node, where previously `Node#parent` and `Node#ancestors` could loop forever between two documents. (#3817) @jackpenna7-lab
 
 
 
