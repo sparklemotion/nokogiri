@@ -547,6 +547,12 @@ module Nokogiri
           node_or_tags.each { |n| add_previous_sibling(n) }
           unlink
         else
+          if is_a?(XML::Attr) && !node_or_tags.is_a?(XML::Attr)
+            # libxml2 will not replace an attribute with a non-attribute node, but the attribute
+            # would still be treated as unlinked, leading to a double-free when the document is freed.
+            raise(ArgumentError, "cannot reparent #{node_or_tags.class} there")
+          end
+
           replace_node(node_or_tags)
         end
         node_or_tags

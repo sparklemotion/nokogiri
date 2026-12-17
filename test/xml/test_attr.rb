@@ -13,6 +13,25 @@ module Nokogiri
         end
       end
 
+      def test_replace_with_non_attr_raises_without_crashing
+        skip("memory-safety test specific to libxml2") unless Nokogiri.uses_libxml?
+
+        refute_valgrind_errors(yield_on_jruby: true) do
+          doc = Nokogiri::XML("<root><x k='1'/><y/></root>")
+          attr = doc.at_xpath("//@k")
+          y = doc.at_xpath("//y")
+
+          assert_raises(ArgumentError) { attr.replace(y) }
+
+          assert_equal("x", attr.parent.name)
+          assert_equal("y", y.name)
+          assert_equal(["x", "y"], doc.root.element_children.map(&:name))
+
+          doc = attr = y = nil # rubocop:disable Lint/UselessAssignment
+          GC.start
+        end
+      end
+
       def test_value_set_on_uninitialized_attr_raises_without_crashing
         attr = Nokogiri::XML::Attr.allocate
 
