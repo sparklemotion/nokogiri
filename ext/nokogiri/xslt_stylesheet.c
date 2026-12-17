@@ -88,10 +88,14 @@ xslt_generic_error_handler(void *ctx, const char *msg, ...)
 
   if (!RTEST(rb_error_str)) {
     /* nobody is collecting errors, behave like libxslt's default handler */
+#ifdef TRUFFLERUBY_NOKOGIRI_SYSTEM_LIBRARIES
+    fprintf(stderr, "xslt_generic_error_handler: %s", msg);
+#else
     va_list args;
     va_start(args, msg);
     vfprintf(stderr, msg, args);
     va_end(args);
+#endif
     return;
   }
 
