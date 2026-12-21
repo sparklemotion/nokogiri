@@ -1,5 +1,7 @@
 package nokogiri.internals;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -331,7 +333,8 @@ public abstract class ReaderNode
       this.name = qName;
       parsePrefix(qName);
       this.depth = depth;
-      parseAttributes(attrs, langStack, xmlBaseStack);
+      parseAttributes(attrs, langStack);
+      this.xmlBase = resolveXmlBase(attrs.getValue("xml:base"), xmlBaseStack);
     }
 
     @Override
@@ -342,7 +345,7 @@ public abstract class ReaderNode
     }
 
     private void
-    parseAttributes(XMLAttributes attrs, Stack<String> langStack, Stack<String> xmlBaseStack)
+    parseAttributes(XMLAttributes attrs, Stack<String> langStack)
     {
       if (attrs.getLength() > 0) { attributeList = new ReaderAttributeList(); }
       String u, n, v;
@@ -355,7 +358,6 @@ public abstract class ReaderNode
           namespaces.put(n, v);
         } else {
           if (lang == null) { lang = resolveLang(n, v, langStack); }
-          if (xmlBase == null) { xmlBase = resolveXmlBase(n, v, xmlBaseStack); }
         }
         attributeList.add(u, n, v);
       }
@@ -373,46 +375,29 @@ public abstract class ReaderNode
       }
     }
 
-    private String
-    resolveXmlBase(String n, String v, Stack<String> xmlBaseStack)
+    private static String
+    resolveXmlBase(String value, Stack<String> xmlBaseStack)
     {
-      if (isXmlBase(n)) {
-        return getXmlBaseUri(n, v, xmlBaseStack);
-      } else if (!xmlBaseStack.isEmpty()) {
-        return xmlBaseStack.peek();
-      } else {
+      String inherited = xmlBaseStack.isEmpty() ? null : xmlBaseStack.peek();
+      if (value == null) { return inherited; }
+      if (inherited == null) { return value; }
+      if (value.isEmpty()) {
+        // java.net.URI resolves an empty reference to the base's parent directory, not to the base
+        int fragment = inherited.indexOf('#');
+        return fragment < 0 ? inherited : inherited.substring(0, fragment);
+      }
+
+      URI reference;
+      try {
+        reference = new URI(value);
+      } catch (URISyntaxException e) {
         return null;
       }
-    }
-
-    private String
-    getXmlBaseUri(String n, String v, Stack<String> xmlBaseStack)
-    {
-      if ("xml:base".equals(n)) {
-        if (v.startsWith("http://")) {
-          return v;
-        } else if (v.startsWith("/") && v.endsWith("/")) {
-          String sub = v.substring(1, v.length() - 2);
-          String base = xmlBaseStack.peek();
-          if (base.endsWith("/")) {
-            base = base.substring(0, base.length() - 1);
-          }
-          int pos = base.lastIndexOf("/");
-          return base.substring(0, pos).concat(sub);
-        } else {
-          String base = xmlBaseStack.peek();
-          if (base.endsWith("/")) { return base.concat(v); }
-          else { return base.concat("/").concat(v); }
-        }
-      } else if ("xlink:href".equals(n)) {
-        if (v.startsWith("http://")) {
-          return v;
-        } else if (!xmlBaseStack.isEmpty()) {
-          String base = xmlBaseStack.peek();
-          return base;
-        }
+      try {
+        return new URI(inherited).resolve(reference).toString();
+      } catch (URISyntaxException e) {
+        return value;
       }
-      return null;
     }
 
     @Override

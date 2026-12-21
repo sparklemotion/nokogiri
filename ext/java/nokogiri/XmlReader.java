@@ -569,7 +569,7 @@ public class XmlReader extends RubyObject
       if (!isEmpty) {
         depth++;
         if (readerNode.lang != null) { langStack.push(readerNode.lang); }
-        if (readerNode.xmlBase != null) { xmlBaseStack.push(readerNode.xmlBase); }
+        xmlBaseStack.push(readerNode.xmlBase);
         elementStack.push(readerNode);
       } else {
         readerNode.endOffset = readerNode.startOffset;

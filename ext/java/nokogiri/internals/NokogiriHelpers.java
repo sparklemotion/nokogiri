@@ -572,12 +572,6 @@ public class NokogiriHelpers
   }
 
   public static boolean
-  isXmlBase(String attrName)
-  {
-    return "xml:base".equals(attrName) || "xlink:href".equals(attrName);
-  }
-
-  public static boolean
   isBlank(IRubyObject obj)
   {
     if (!(obj instanceof XmlText)) { return false; }
