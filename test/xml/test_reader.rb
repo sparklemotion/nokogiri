@@ -640,6 +640,119 @@ class Nokogiri::XML::TestReader < Nokogiri::TestCase
     )
   end
 
+  def test_base_uri_without_an_inherited_base
+    reader = Nokogiri::XML::Reader.from_memory(<<~XML)
+      <root>
+        <relative xml:base="relative"/>
+        <absolute xml:base="https://example.com/a/"/>
+        <slashed xml:base="/b/"/>
+        <slash xml:base="/"/>
+      </root>
+    XML
+
+    assert_equal(
+      [nil, "relative", "https://example.com/a/", "/b/", "/"],
+      element_base_uris(reader),
+    )
+  end
+
+  def test_base_uri_resolves_against_the_inherited_base
+    reader = Nokogiri::XML::Reader.from_memory(<<~XML)
+      <root xml:base="http://example.com/a/b/">
+        <slashed xml:base="/c/"/>
+        <slash xml:base="/"/>
+        <dotdot xml:base="../d"/>
+        <absolute xml:base="https://other.example.com/"/>
+      </root>
+    XML
+
+    assert_equal(
+      [
+        "http://example.com/a/b/",
+        "http://example.com/c/",
+        "http://example.com/",
+        "http://example.com/a/d",
+        "https://other.example.com/",
+      ],
+      element_base_uris(reader),
+    )
+  end
+
+  def test_base_uri_resolves_against_an_inherited_base_with_a_file_name_and_fragment
+    reader = Nokogiri::XML::Reader.from_memory(<<~XML)
+      <root xml:base="http://example.com/a/b#f">
+        <empty xml:base=""/>
+        <relative xml:base="c"/>
+      </root>
+    XML
+
+    assert_equal(
+      ["http://example.com/a/b#f", "http://example.com/a/b", "http://example.com/a/c"],
+      element_base_uris(reader),
+    )
+  end
+
+  def test_base_uri_is_inherited_by_elements_without_attributes
+    reader = Nokogiri::XML::Reader.from_memory(<<~XML)
+      <root xml:base="http://example.com/">
+        <parent><child/></parent>
+        <sibling/>
+      </root>
+    XML
+
+    assert_equal(["http://example.com/"] * 4, element_base_uris(reader))
+  end
+
+  def test_base_uri_does_not_depend_on_attribute_order
+    reader = Nokogiri::XML::Reader.from_memory(<<~XML)
+      <root xml:base="http://example.com/">
+        <before id="1" xml:base="a/"/>
+        <after xml:base="b/" id="2"/>
+      </root>
+    XML
+
+    assert_equal(
+      ["http://example.com/", "http://example.com/a/", "http://example.com/b/"],
+      element_base_uris(reader),
+    )
+  end
+
+  def test_base_uri_is_nil_when_xml_base_is_not_a_uri
+    reader = Nokogiri::XML::Reader.from_memory(<<~XML)
+      <root xml:base="http://example.com/">
+        <invalid xml:base="not a uri"><child id="1"/></invalid>
+        <invalid xml:base="not a uri" id="2"/>
+        <sibling id="3"/>
+      </root>
+    XML
+
+    assert_equal(
+      ["http://example.com/", nil, nil, nil, "http://example.com/"],
+      element_base_uris(reader),
+    )
+  end
+
+  def test_base_uri_ignores_an_inherited_base_that_is_not_a_uri
+    reader = Nokogiri::XML::Reader.from_memory(<<~XML)
+      <root xml:base="not a uri">
+        <relative xml:base="a"/>
+        <absolute xml:base="http://example.com/"/>
+      </root>
+    XML
+
+    assert_equal(["not a uri", "a", "http://example.com/"], element_base_uris(reader))
+  end
+
+  def test_xlink_href_does_not_set_base_uri
+    reader = Nokogiri::XML::Reader.from_memory(<<~XML)
+      <root xmlns:xlink="http://www.w3.org/1999/xlink">
+        <link xlink:href="http://example.com/"/>
+      </root>
+    XML
+
+    assert_equal([nil, nil], element_base_uris(reader))
+  end
+
   def test_xlink_href_without_base_uri
     reader = Nokogiri::XML::Reader(<<-eoxml)
           <x xmlns:xlink="http://www.w3.org/1999/xlink">
@@ -860,6 +973,14 @@ class Nokogiri::XML::TestReader < Nokogiri::TestCase
 
     assert_raises(Nokogiri::XML::SyntaxError) do
       Nokogiri::XML::Reader.from_io(io).each { |node| node.inner_xml }
+    end
+  end
+
+  private
+
+  def element_base_uris(reader)
+    reader.each_with_object([]) do |node, base_uris|
+      base_uris << node.base_uri if node.node_type == Nokogiri::XML::Reader::TYPE_ELEMENT
     end
   end
 end
