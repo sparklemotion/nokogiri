@@ -582,6 +582,15 @@ typedef struct {
   const char* text;
 
   /**
+   * The length of `text`, not counting its NUL terminator, and the size of
+   * its allocation. The parser sets these on text, whitespace and CDATA
+   * nodes, so that repeated merges into one node take time linear in the
+   * total length. They are 0 on comment nodes.
+   */
+  size_t text_length;
+  size_t text_capacity;
+
+  /**
    * The original text of this node, as a pointer into the original
    * buffer. For comment/cdata nodes, this includes the comment
    * delimiters.
