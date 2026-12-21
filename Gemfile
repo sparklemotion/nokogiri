@@ -9,7 +9,7 @@ group :development do
   gem "rake", "13.4.2"
 
   # building extensions
-  gem "rake-compiler", "1.3.3"
+  gem "rake-compiler", "1.3.4"
   gem "rake-compiler-dock", "1.12.0"
 
   # parser generator
