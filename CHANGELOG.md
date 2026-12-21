@@ -20,6 +20,7 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 
 ### Improved
 
+* `Nokogiri::CSS::SelectorCache` now bounds its size to 1,024 entries (evicting the oldest entry when full) so dynamically generated CSS selectors cannot grow memory without limit in long-running processes. @DaniG2k
 * [CRuby] Nokogiri can now be built from source with the packaged libraries on Windows MSVC rubies (`x64-mswin64`), using `cl` and `nmake`. Note that libxml2 is built without iconv on this platform, so parsing and serializing documents in encodings other than UTF-8, UTF-16, US-ASCII, and ISO-8859-X is not supported. @hsbt
 
 
