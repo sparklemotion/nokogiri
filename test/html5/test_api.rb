@@ -387,6 +387,19 @@ class TestHtml5API < Nokogiri::TestCase
     assert_equal(1, nodes.length)
   end
 
+  def test_child_combinator_matches_foreign_elements
+    doc = Nokogiri::HTML5::Document.parse("<!DOCTYPE html><div><svg><g></g></svg><math><mi>x</mi></math></div>")
+    div = doc.at_css("div")
+
+    assert_equal(["svg"], (div > "svg").map(&:name))
+    assert_equal(["math"], (div > "math").map(&:name))
+    assert_equal(["svg", "math"], (div > "svg, math").map(&:name))
+    assert_empty(div > "g")
+
+    frag = Nokogiri::HTML5.fragment("<svg></svg><math></math>")
+    assert_equal(["svg", "math"], (frag > "svg, math").map(&:name))
+  end
+
   describe Nokogiri::HTML5::Document do
     describe "#fragment" do
       it "parses text nodes in a `body` context" do

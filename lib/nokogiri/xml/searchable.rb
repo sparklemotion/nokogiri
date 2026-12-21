@@ -205,7 +205,12 @@ module Nokogiri
       # Search this node's immediate children using CSS selector +selector+
       def >(selector) # rubocop:disable Naming/BinaryOperatorParameterName
         ns = document.root&.namespaces || {}
-        xpath(CSS.xpath_for(selector, prefix: "./", ns: ns).first)
+        visitor = Nokogiri::CSS::XPathVisitor.new(
+          doctype: document.xpath_doctype,
+          prefix: "./",
+          namespaces: ns,
+        )
+        xpath(CSS.xpath_for(selector, visitor: visitor).join(" | "), ns)
       end
 
       # :section:
