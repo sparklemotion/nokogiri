@@ -317,6 +317,28 @@ module Nokogiri
           assert_empty(node > ".no-such-match")
         end
 
+        def test_search_direct_children_of_node_with_selector_list
+          html = <<~HTML
+            <div>
+              <p id="1"><span>nested</span></p>
+              <span id="2"></span>
+              <a id="3"></a>
+              <p id="4"></p>
+            </div>
+          HTML
+          node = Nokogiri::HTML4::Document.parse(html).at_css("div")
+          result = (node > "span, p")
+          assert_equal(["1", "2", "4"], result.map { |n| n["id"] })
+        end
+
+        def test_search_direct_children_of_node_with_nokogiri_builtin_namespace
+          xml = '<r xmlns:nokogiri-builtin="urn:x"><a class="foo"/></r>'
+          node = Nokogiri::XML::Document.parse(xml).root
+          result = (node > "a.foo")
+          assert_equal(1, result.length)
+          assert_equal("a", result.first.name)
+        end
+
         def test_next_element_when_next_sibling_is_element_should_return_next_sibling
           doc = Nokogiri::XML("<root><foo /><quux /></root>")
           node         = doc.at_css("foo")
