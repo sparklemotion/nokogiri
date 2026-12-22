@@ -720,7 +720,9 @@ typedef struct GumboInternalOptions {
    * Maximum allowed depth for the parse tree. If this limit is exceeded,
    * the parser will return early with a partial document and the returned
    * `GumboOutput` will have its `status` field set to
-   * `GUMBO_STATUS_TREE_TOO_DEEP`.
+   * `GUMBO_STATUS_TREE_TOO_DEEP`. Set to `-1` to disable the limit, and
+   * with it the limit on cloned formatting elements (see
+   * `GUMBO_STATUS_TOO_MANY_CLONES`).
    * Default: `400`.
    */
   unsigned int max_tree_depth;
@@ -824,6 +826,18 @@ typedef enum {
    * typically shouldn't be used for other purposes.
    */
   GUMBO_STATUS_TOO_MANY_ATTRIBUTES,
+
+  /**
+   * Indicates that the parser cloned too many bytes of formatting elements
+   * for the length of the input. The HTML standard requires the parser to
+   * reopen unclosed formatting elements, such as `<b>`, by cloning them
+   * each time content follows the block that contained them. The resulting
+   * tree will be a partial document, with no further nodes created after
+   * the point where the limit was reached. The partial document may be
+   * useful for constructing an error message but typically shouldn't be
+   * used for other purposes.
+   */
+  GUMBO_STATUS_TOO_MANY_CLONES,
 
   // Currently unused
   GUMBO_STATUS_OUT_OF_MEMORY,
