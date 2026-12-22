@@ -132,6 +132,22 @@ module Nokogiri
   #   # raises ArgumentError: Document tree depth limit exceeded
   #   doc = Nokogiri.HTML5(html, max_tree_depth: -1)
   #
+  # === Limit on cloned formatting elements
+  #
+  # The HTML standard requires the parser to reopen unclosed formatting elements, such as +<b>+, by
+  # cloning them each time content follows the block that contained them, so a small document can
+  # expand into a very large tree. If the clones use more than 32 MiB plus 128 bytes for each byte of
+  # input, then an +ArgumentError+ is thrown. The parser counts only the clones themselves, so
+  # total memory use can be a few times higher.
+  #
+  # This limit can be removed, together with the maximum tree depth, by giving the option
+  # <tt>max_tree_depth: -1</tt>.
+  #
+  #   html = '<p>' + (1..350).map { |x| "<b class=#{x}>" }.join + '<p>x' * 1000
+  #   doc = Nokogiri.HTML5(html)
+  #   # raises ArgumentError: Cloned formatting elements limit exceeded
+  #   doc = Nokogiri.HTML5(html, max_tree_depth: -1)
+  #
   # === Attribute limit per element: +max_attributes:+
   #
   # The maximum number of attributes per DOM element is configurable by the +:max_attributes+

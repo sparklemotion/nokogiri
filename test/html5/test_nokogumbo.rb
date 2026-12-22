@@ -290,6 +290,24 @@ class TestHtml5Nokogumbo < Nokogiri::TestCase
     assert(Nokogiri::HTML5.fragment(html, max_tree_depth: -1))
   end
 
+  def test_cloned_formatting_elements_limit
+    html = "<p><b class=#{"a" * 10_000}>" + "<p>x" * 5000
+
+    [:parse, :fragment].each do |method|
+      error = assert_raises(ArgumentError) { Nokogiri::HTML5.send(method, html) }
+      assert_equal("Cloned formatting elements limit exceeded", error.message)
+
+      doc = Nokogiri::HTML5.send(method, html, max_tree_depth: -1)
+      assert_equal(5001, doc.css("b").length)
+    end
+  end
+
+  def test_cloned_formatting_elements_below_limit
+    html = "<p>" + Array.new(20) { |i| "<b class=#{i}>" }.join + "<p>x" * 1000
+
+    assert_equal(20 * 1001, Nokogiri::HTML5.fragment(html).css("b").length)
+  end
+
   def test_document_encoding
     html = <<-TEXT
       <html>
