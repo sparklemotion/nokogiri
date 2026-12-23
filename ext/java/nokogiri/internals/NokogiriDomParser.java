@@ -1,11 +1,15 @@
 package nokogiri.internals;
 
 import java.io.IOException;
+import java.io.StringReader;
 
 import nokogiri.XmlDocument;
 
 import org.apache.xerces.parsers.DOMParser;
-import org.apache.xerces.parsers.XIncludeParserConfiguration;
+import org.apache.xerces.xni.Augmentations;
+import org.apache.xerces.xni.QName;
+import org.apache.xerces.xni.XMLAttributes;
+import org.apache.xerces.xni.XNIException;
 import org.apache.xerces.xni.parser.XMLParserConfiguration;
 import org.cyberneko.dtd.DTDConfiguration;
 import org.w3c.dom.Document;
@@ -23,9 +27,12 @@ import org.xml.sax.SAXException;
  */
 public class NokogiriDomParser extends DOMParser
 {
+  private static final String XINCLUDE = "http://apache.org/xml/features/xinclude";
+
   protected DOMParser dtd;
   protected boolean xInclude;
   protected XMLParserConfiguration config;
+  private NokogiriEntityManager entityManager;
 
   public
   NokogiriDomParser(XMLParserConfiguration config)
@@ -38,21 +45,23 @@ public class NokogiriDomParser extends DOMParser
   public
   NokogiriDomParser(ParserContext.Options options)
   {
-    xInclude = options.xInclude;
+    this(new NokogiriXmlConfiguration(), options.xInclude);
+  }
+
+  private
+  NokogiriDomParser(NokogiriXmlConfiguration config, boolean xInclude)
+  {
+    super(config);
+    this.config = config;
+    this.xInclude = xInclude;
+    entityManager = config.getEntityManager();
+    config.setFeature(XINCLUDE, xInclude);
     initialize();
   }
 
   protected void
   initialize()
   {
-    if (config == null) {
-      if (xInclude) {
-        config = new XIncludeParserConfiguration();
-      } else {
-        config = getXMLParserConfiguration();
-      }
-    }
-
     DTDConfiguration dtdConfig = new DTDConfiguration();
     dtd = new DOMParser(dtdConfig);
 
@@ -66,7 +75,7 @@ public class NokogiriDomParser extends DOMParser
   {
     dtd.reset();
     if (xInclude) {
-      setEntityResolver(new NokogiriXIncludeEntityResolver(source));
+      setEntityResolver(new EmptyEntityResolver());
     }
     super.parse(source);
     Document doc = getDocument();
@@ -77,22 +86,28 @@ public class NokogiriDomParser extends DOMParser
     doc.setUserData(XmlDocument.DTD_RAW_DOCUMENT, dtd.getDocument(), null);
   }
 
-  private static class NokogiriXIncludeEntityResolver implements org.xml.sax.EntityResolver
+  // Xerces' emptyElement calls startElement, so this also charges empty elements.
+  @Override
+  public void
+  startElement(QName element, XMLAttributes attributes, Augmentations augs) throws XNIException
   {
-    InputSource source;
-    private
-    NokogiriXIncludeEntityResolver(InputSource source)
-    {
-      this.source = source;
-    }
+    if (entityManager != null) { entityManager.chargeDefaultedAttributes(attributes); }
+    super.startElement(element, attributes, augs);
+  }
 
+  /**
+   * Resolves every external entity and XInclude to an empty document. Xerces parses an included
+   * document with a parser of its own, which NokogiriEntityManager does not limit.
+   */
+  private static class EmptyEntityResolver implements org.xml.sax.EntityResolver
+  {
     @Override
     public InputSource
     resolveEntity(String publicId, String systemId)
-    throws SAXException, IOException
     {
-      if (systemId != null) { source.setSystemId(systemId); }
-      if (publicId != null) { source.setPublicId(publicId); }
+      InputSource source = new InputSource(new StringReader(""));
+      source.setPublicId(publicId);
+      source.setSystemId(systemId);
       return source;
     }
   }
