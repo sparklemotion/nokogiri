@@ -96,7 +96,7 @@ noko_xml_schema__validate_file(VALUE self, VALUE rb_filename)
 }
 
 #ifdef HAVE_XMLSCHEMASETRESOURCELOADER
-static xmlParserErrors
+xmlParserErrors
 noko_xml_schema__nonet_resource_loader(
   void *data,
   const char *url,

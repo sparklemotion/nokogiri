@@ -2202,7 +2202,33 @@ _noko_xml_node_process_xinclude_subtree(xmlNodePtr c_node, int c_flags)
 
   noko__structured_error_func_save_and_set(&handler_state, (void *)rb_errors, noko__error_array_pusher);
 
+  /*
+   * libxml2 < 2.15.4 does not pass NONET to the loader for parse="text" includes, and libxml2 2.15.0
+   * removed the HTTP client.
+   */
+#ifdef HAVE_XMLSCHEMASETRESOURCELOADER
+  xmlXIncludeCtxtPtr c_xinclude_context = xmlXIncludeNewContext(c_node->doc);
+  xmlXIncludeSetFlags(c_xinclude_context, c_flags);
+  if (c_flags & XML_PARSE_NONET) {
+    xmlXIncludeSetResourceLoader(c_xinclude_context, noko_xml_schema__nonet_resource_loader, NULL);
+  }
+
+  status = xmlXIncludeProcessNode(c_xinclude_context, c_node);
+
+  xmlXIncludeFreeContext(c_xinclude_context);
+#else
+  xmlExternalEntityLoader saved_loader = 0;
+  if (c_flags & XML_PARSE_NONET) {
+    saved_loader = xmlGetExternalEntityLoader();
+    xmlSetExternalEntityLoader(xmlNoNetExternalEntityLoader);
+  }
+
   status = xmlXIncludeProcessTreeFlags(c_node, c_flags);
+
+  if (saved_loader) {
+    xmlSetExternalEntityLoader(saved_loader);
+  }
+#endif
 
   noko__structured_error_func_restore(&handler_state);
 
