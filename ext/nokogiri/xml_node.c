@@ -237,6 +237,10 @@ reparent_node_with(VALUE pivot_obj, VALUE reparentee_obj, pivot_reparentee_func 
   if (prf == xmlAddChild) {
     parent = pivot;
   } else {
+    /* libxml2 would link the reparentee into the owning element's attribute list. */
+    if (pivot->type == XML_ATTRIBUTE_NODE) {
+      rb_raise(rb_eArgError, "cannot reparent %s there", rb_obj_classname(reparentee_obj));
+    }
     parent = pivot->parent;
   }
 
