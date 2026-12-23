@@ -80,11 +80,6 @@ public class XmlDomParserContext extends ParserContext
   protected void
   initParser(Ruby runtime)
   {
-    if (options.xInclude) {
-      System.setProperty("org.apache.xerces.xni.parser.XMLParserConfiguration",
-                         "org.apache.xerces.parsers.XIncludeParserConfiguration");
-    }
-
     parser = new NokogiriDomParser(options);
     parser.setErrorHandler(errorHandler);
 
