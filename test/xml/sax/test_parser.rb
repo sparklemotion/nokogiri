@@ -608,6 +608,235 @@ module Nokogiri
           end
         end
 
+        describe "entity expansion" do
+          let(:handler) do
+            Class.new(Nokogiri::XML::SAX::Document) do
+              attr_reader :character_count, :attribute_value_count, :errors
+
+              def initialize
+                super
+                @character_count = 0
+                @attribute_value_count = 0
+                @errors = []
+              end
+
+              def characters(string)
+                @character_count += string.length
+              end
+
+              def start_element(name, attrs = [])
+                attrs.each { |_, value| @attribute_value_count += value.length }
+              end
+
+              def error(message)
+                @errors << message
+              end
+            end.new
+          end
+          let(:parser) { Nokogiri::XML::SAX::Parser.new(handler) }
+
+          def nested_entities(body)
+            <<~XML
+              <?xml version="1.0"?>
+              <!DOCTYPE root [
+                <!ENTITY e0 "#{"x" * 100}">
+                <!ENTITY e1 "#{"&e0;" * 10}">
+                <!ENTITY e2 "#{"&e1;" * 10}">
+                <!ENTITY e3 "#{"&e2;" * 10}">
+                <!ENTITY e4 "#{"&e3;" * 10}">
+                <!ENTITY e5 "#{"&e4;" * 10}">
+              ]>
+              #{body}
+            XML
+          end
+
+          it "stops expanding nested entities in text" do
+            skip if Nokogiri.uses_libxml?("< 2.11") # libxml2 v2.11.0 reworked its entity amplification checks
+
+            parser.parse(nested_entities("<root>&e5;</root>"))
+
+            refute_empty(handler.errors)
+            assert_operator(handler.character_count, :<, 2_000_000)
+          end
+
+          it "stops expanding nested entities in an attribute value" do
+            parser.parse(nested_entities(%(<root a="&e5;"/>)))
+
+            refute_empty(handler.errors)
+            assert_operator(handler.attribute_value_count, :<, 2_000_000)
+          end
+
+          it "stops expanding a large entity referenced many times" do
+            skip if Nokogiri.uses_libxml?("< 2.11") # libxml2 v2.11.0 reworked its entity amplification checks
+
+            xml = <<~XML
+              <?xml version="1.0"?>
+              <!DOCTYPE root [
+                <!ENTITY big "#{"x" * 10_000}">
+                <!ENTITY many "#{"&big;" * 1_000}">
+              ]>
+              <root>&many;&many;</root>
+            XML
+            parser.parse(xml)
+
+            refute_empty(handler.errors)
+            assert_operator(handler.character_count, :<, 2_000_000)
+          end
+
+          it "stops expanding an entity in a default attribute value" do
+            xml = <<~XML
+              <?xml version="1.0"?>
+              <!DOCTYPE root [
+                <!ENTITY e0 "#{"x" * 100}">
+                <!ENTITY e1 "#{"&e0;" * 10}">
+                <!ENTITY e2 "#{"&e1;" * 10}">
+                <!ENTITY e3 "#{"&e2;" * 10}">
+                <!ATTLIST a x CDATA "&e3;">
+              ]>
+              <root>#{"<a/>" * 1_000}</root>
+            XML
+            parser.parse(xml)
+
+            assert_operator(handler.attribute_value_count, :<, 2_000_000)
+          end
+
+          it "stops copying a large default attribute value" do
+            skip if Nokogiri.uses_libxml?("< 2.11") # libxml2 v2.11.0 reworked its entity amplification checks
+
+            xml = <<~XML
+              <?xml version="1.0"?>
+              <!DOCTYPE root [
+                <!ATTLIST a x CDATA "#{"x" * 10_000}">
+              ]>
+              <root>#{"<a/>" * 2_000}</root>
+            XML
+            parser.parse(xml)
+
+            refute_empty(handler.errors)
+            assert_operator(handler.attribute_value_count, :<, 2_000_000)
+          end
+
+          it "charges a default attribute value once per empty element" do
+            xml = <<~XML
+              <?xml version="1.0"?>
+              <!DOCTYPE root [
+                <!ATTLIST br c CDATA "1">
+              ]>
+              <root>#{"<br/>" * 60_000}</root>
+            XML
+            parser.parse(xml)
+
+            assert_empty(handler.errors)
+            assert_equal(60_000, handler.attribute_value_count)
+          end
+
+          it "stops expanding an external entity referenced many times" do
+            skip if Nokogiri.uses_libxml?("< 2.11") # libxml2 v2.11.0 reworked its entity amplification checks
+
+            Tempfile.create do |io|
+              io.write("x" * 100_000)
+              io.close
+              xml = <<~XML
+                <?xml version="1.0"?>
+                <!DOCTYPE root [
+                  <!ENTITY ext SYSTEM "#{io.path}">
+                ]>
+                <root>#{"&ext;" * 2_000}</root>
+              XML
+              parser.parse(xml) { |ctx| ctx.replace_entities = true }
+            end
+
+            refute_empty(handler.errors)
+            assert_operator(handler.character_count, :<, 10_000_000)
+          end
+
+          it "counts the first read of each external entity as part of the document" do
+            files = Array.new(10) do
+              Tempfile.create.tap do |io|
+                io.write("x" * 300_000)
+                io.close
+              end
+            end
+            declarations = files.each_with_index.map { |io, i| %(<!ENTITY ext#{i} SYSTEM "#{io.path}">) }
+            references = files.each_index.map { |i| "&ext#{i};" }
+            xml = <<~XML
+              <?xml version="1.0"?>
+              <!DOCTYPE root [
+                #{declarations.join("\n  ")}
+              ]>
+              <root>#{references.join}</root>
+            XML
+            parser.parse(xml) { |ctx| ctx.replace_entities = true }
+
+            assert_empty(handler.errors)
+            assert_equal(3_000_000, handler.character_count)
+          ensure
+            files&.each { |io| File.unlink(io.path) }
+          end
+
+          it "does not count a repeated external parameter entity as part of the document again" do
+            skip if Nokogiri.uses_libxml?("< 2.11") # libxml2 v2.11.0 reworked its entity amplification checks
+
+            Tempfile.create do |io|
+              io.write("<!-- #{"x" * 100_000} -->")
+              io.close
+              xml = <<~XML
+                <?xml version="1.0"?>
+                <!DOCTYPE root [
+                  <!ENTITY % comment SYSTEM "#{io.path}">
+                  #{"%comment;" * 40}
+                  <!ENTITY e0 "#{"x" * 100}">
+                  <!ENTITY e1 "#{"&e0;" * 10}">
+                  <!ENTITY e2 "#{"&e1;" * 10}">
+                  <!ENTITY e3 "#{"&e2;" * 10}">
+                  <!ENTITY e4 "#{"&e3;" * 10}">
+                  <!ENTITY e5 "#{"&e4;" * 10}">
+                ]>
+                <root>&e5;</root>
+              XML
+              parser.parse(xml) { |ctx| ctx.replace_entities = true }
+            end
+
+            refute_empty(handler.errors)
+            assert_operator(handler.character_count, :<, 2_000_000)
+          end
+
+          it "counts an external parameter entity as part of the document" do
+            Tempfile.create do |io|
+              io.write(%(<!ENTITY big "#{"x" * 1_000_000}">))
+              io.close
+              xml = <<~XML
+                <?xml version="1.0"?>
+                <!DOCTYPE root [
+                  <!ENTITY % declarations SYSTEM "#{io.path}">
+                  %declarations;
+                ]>
+                <root>&big;&big;</root>
+              XML
+              parser.parse(xml) { |ctx| ctx.replace_entities = true }
+            end
+
+            assert_empty(handler.errors)
+            assert_equal(2_000_000, handler.character_count)
+          end
+
+          it "expands entities whose size is proportional to the document" do
+            xml = <<~XML
+              <?xml version="1.0"?>
+              <!DOCTYPE root [
+                <!ENTITY small "hello">
+                <!ENTITY big "#{"x" * 1_000_000}">
+              ]>
+              <root a="&small;">#{"&small;" * 1_000}&big;</root>
+            XML
+            parser.parse(xml) { |ctx| ctx.replace_entities = true }
+
+            assert_empty(handler.errors)
+            assert_equal(5_000 + 1_000_000, handler.character_count)
+            assert_equal(5, handler.attribute_value_count)
+          end
+        end
+
         describe "entities" do
           it "does not replace entities by default" do
             parser_context = nil

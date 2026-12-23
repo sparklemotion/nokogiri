@@ -1213,6 +1213,177 @@ module Nokogiri
               end
             end
           end
+
+          it "leaves xi:include alone after an earlier parse with the xinclude option" do
+            xml = %(<root xmlns:xi="http://www.w3.org/2001/XInclude"><xi:include href="to_be_xincluded.xml"/></root>)
+
+            Nokogiri::XML(xml, XML_XINCLUDE_FILE, &:xinclude)
+            doc = Nokogiri::XML(xml, XML_XINCLUDE_FILE)
+
+            assert_equal(["include"], doc.root.children.map(&:name))
+          end
+
+          it "keeps the internal subset in a parse with the xinclude option" do
+            xml = %(<!DOCTYPE root [<!ENTITY foo "bar"><!ATTLIST root k CDATA "v">]><root/>)
+
+            doc = Nokogiri::XML(xml, &:xinclude)
+
+            assert_equal(["foo"], doc.internal_subset.entities.keys)
+            assert_equal(["k"], doc.internal_subset.attributes.keys)
+          end
+
+          describe "entity expansion" do
+            def nested_entities(body)
+              <<~XML
+                <?xml version="1.0"?>
+                <!DOCTYPE root [
+                  <!ENTITY e0 "#{"x" * 100}">
+                  <!ENTITY e1 "#{"&e0;" * 10}">
+                  <!ENTITY e2 "#{"&e1;" * 10}">
+                  <!ENTITY e3 "#{"&e2;" * 10}">
+                  <!ENTITY e4 "#{"&e3;" * 10}">
+                  <!ENTITY e5 "#{"&e4;" * 10}">
+                ]>
+                #{body}
+              XML
+            end
+
+            it "stops expanding nested entities in text" do
+              doc = Nokogiri::XML(nested_entities("<root>&e5;</root>"), &:noent)
+
+              refute_empty(doc.errors)
+              assert_operator(doc.root.text.length, :<, 2_000_000)
+            end
+
+            it "stops expanding nested entities in text without the noent option" do
+              doc = Nokogiri::XML(nested_entities("<root>&e5;</root>"))
+
+              refute_empty(doc.errors)
+              assert_operator(doc.root.text.length, :<, 2_000_000)
+            end
+
+            it "stops expanding nested entities in an attribute value" do
+              xml = <<~XML
+                <?xml version="1.0"?>
+                <!DOCTYPE root [
+                  <!ENTITY big "#{"x" * 20_000}">
+                  <!ENTITY e1 "#{"&big;" * 10}">
+                  <!ENTITY e2 "#{"&e1;" * 10}">
+                  <!ENTITY e3 "#{"&e2;" * 10}">
+                  <!ENTITY e4 "#{"&e3;" * 10}">
+                ]>
+                <root a="&e4;"/>
+              XML
+              doc = Nokogiri::XML(xml)
+
+              refute_empty(doc.errors)
+              assert_operator(doc.root&.[]("a").to_s.length, :<, 2_000_000)
+            end
+
+            def large_entity_referenced_many_times
+              <<~XML
+                <?xml version="1.0"?>
+                <!DOCTYPE root [
+                  <!ENTITY big "#{"x" * 10_000}">
+                  <!ENTITY many "#{"&big;" * 1_000}">
+                ]>
+                <root>#{"&many;" * 20}</root>
+              XML
+            end
+
+            it "stops expanding a large entity referenced many times" do
+              doc = Nokogiri::XML(large_entity_referenced_many_times, &:noent)
+
+              refute_empty(doc.errors)
+              assert_operator(doc.root.text.length, :<, 2_000_000)
+            end
+
+            it "raises when parsing strictly" do
+              assert_raises(Nokogiri::XML::SyntaxError) do
+                Nokogiri::XML(large_entity_referenced_many_times) { |config| config.strict.noent }
+              end
+            end
+
+            it "raises when parsing strictly with the xinclude option" do
+              assert_raises(Nokogiri::XML::SyntaxError) do
+                Nokogiri::XML(large_entity_referenced_many_times) { |config| config.strict.xinclude.noent }
+              end
+            end
+
+            it "does not expand the rest of the input as an included document" do
+              xml = %(<root xmlns:xi="http://www.w3.org/2001/XInclude"><xi:include href="to_be_xincluded.xml"/>) +
+                (" " * 9_000) + # more than the parser reads at once
+                nested_entities("<root>&e5;</root>").sub(/\A.*\n/, "")
+
+              doc = Nokogiri::XML(xml, XML_XINCLUDE_FILE, &:xinclude)
+
+              assert_operator(doc.root.text.length, :<, 2_000_000)
+            end
+
+            it "stops copying a large default attribute value" do
+              skip if Nokogiri.uses_libxml?("< 2.11") # libxml2 v2.11.0 reworked its entity amplification checks
+              xml = <<~XML
+                <?xml version="1.0"?>
+                <!DOCTYPE root [
+                  <!ATTLIST a x CDATA "#{"x" * 10_000}">
+                ]>
+                <root>#{"<a/>" * 2_000}</root>
+              XML
+              doc = Nokogiri::XML(xml, &:dtdattr)
+
+              refute_empty(doc.errors)
+              assert_operator(doc.root.children.sum { |a| a["x"].to_s.length }, :<, 2_000_000)
+            end
+
+            it "stops expanding an external entity referenced many times" do
+              skip if Nokogiri.uses_libxml?("< 2.11") # libxml2 v2.11.0 reworked its entity amplification checks
+              Tempfile.create do |io|
+                io.write("x" * 100_000)
+                io.close
+                xml = <<~XML
+                  <?xml version="1.0"?>
+                  <!DOCTYPE root [
+                    <!ENTITY ext SYSTEM "#{io.path}">
+                  ]>
+                  <root>#{"&ext;" * 2_000}</root>
+                XML
+                doc = Nokogiri::XML(xml) { |config| config.noent.dtdload }
+
+                refute_empty(doc.errors)
+                assert_operator(doc.root.text.length, :<, 10_000_000)
+              end
+            end
+
+            it "expands entities whose size is proportional to the document" do
+              xml = <<~XML
+                <?xml version="1.0"?>
+                <!DOCTYPE root [
+                  <!ENTITY small "hello">
+                  <!ENTITY big "#{"x" * 1_000_000}">
+                ]>
+                <root a="&small;">#{"&small;" * 1_000}&big;</root>
+              XML
+              doc = Nokogiri::XML(xml, &:noent)
+
+              assert_empty(doc.errors)
+              assert_equal(5_000 + 1_000_000, doc.root.text.length)
+              assert_equal("hello", doc.root["a"])
+            end
+
+            it "copies default attribute values whose size is proportional to the document" do
+              xml = <<~XML
+                <?xml version="1.0"?>
+                <!DOCTYPE root [
+                  <!ATTLIST br c CDATA "1">
+                ]>
+                <root>#{"<br/>" * 60_000}</root>
+              XML
+              doc = Nokogiri::XML(xml, &:dtdattr)
+
+              assert_empty(doc.errors)
+              assert_equal(60_000, doc.root.children.sum { |br| br["c"].to_s.length })
+            end
+          end
         end
 
         describe "subclassing" do

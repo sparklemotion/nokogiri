@@ -11,6 +11,7 @@ import java.util.Stack;
 
 import org.apache.xerces.impl.Constants;
 import org.apache.xerces.impl.xs.opti.DefaultXMLDocumentHandler;
+import org.apache.xerces.impl.XMLEntityManager;
 import org.apache.xerces.parsers.StandardParserConfiguration;
 import org.apache.xerces.util.EntityResolver2Wrapper;
 import org.apache.xerces.xni.Augmentations;
@@ -41,6 +42,7 @@ import org.jruby.runtime.builtin.IRubyObject;
 import org.jruby.util.IOInputStream;
 import org.xml.sax.InputSource;
 
+import nokogiri.internals.NokogiriEntityManager;
 import nokogiri.internals.NokogiriEntityResolver;
 import nokogiri.internals.ParserContext;
 import nokogiri.internals.ParserContext.Options;
@@ -451,8 +453,16 @@ public class XmlReader extends RubyObject
   protected XMLPullParserConfiguration
   createReader(Ruby ruby, Options options)
   {
-    StandardParserConfiguration config = new StandardParserConfiguration();
-    DocumentHandler handler = new DocumentHandler(ruby);
+    StandardParserConfiguration config = new StandardParserConfiguration() {
+      @Override
+      protected XMLEntityManager
+      createEntityManager()
+      {
+        return new NokogiriEntityManager();
+      }
+    };
+    DocumentHandler handler = new DocumentHandler(ruby,
+        (NokogiriEntityManager) config.getProperty("http://apache.org/xml/properties/internal/entity-manager"));
     // XMLReader reader = XMLReaderFactory.createXMLReader();
     config.setDocumentHandler(handler);
     config.setDTDHandler(handler);
@@ -473,11 +483,13 @@ public class XmlReader extends RubyObject
     Stack<String> xmlBaseStack;
     Stack<ReaderNode.ElementNode> elementStack;
     private final Ruby ruby;
+    private final NokogiriEntityManager entityManager;
 
     public
-    DocumentHandler(Ruby ruby)
+    DocumentHandler(Ruby ruby, NokogiriEntityManager entityManager)
     {
       this.ruby = ruby;
+      this.entityManager = entityManager;
     }
 
     @Override
@@ -555,6 +567,7 @@ public class XmlReader extends RubyObject
     private void
     commonElement(QName element, XMLAttributes attrs, boolean isEmpty)
     {
+      entityManager.chargeDefaultedAttributes(attrs);
       String qName = element.rawname;
       String uri = element.uri;
       String localName = element.localpart;
