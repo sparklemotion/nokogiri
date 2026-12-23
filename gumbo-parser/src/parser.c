@@ -971,6 +971,8 @@ static void maybe_flush_text_node_buffer(GumboParser* parser) {
   GumboNode* text_node = create_node(buffer_state->_type);
   GumboText* text_node_data = &text_node->v.text;
   text_node_data->text = gumbo_string_buffer_to_string(&buffer_state->_buffer);
+  text_node_data->text_length = buffer_state->_buffer.length;
+  text_node_data->text_capacity = buffer_state->_buffer.length + 1;
   text_node_data->original_text.data = buffer_state->_start_original_text;
   text_node_data->original_text.length =
       state->_current_token->original_text.data -
@@ -999,13 +1001,21 @@ static void maybe_flush_text_node_buffer(GumboParser* parser) {
       (text_node->type == GUMBO_NODE_TEXT ||
        text_node->type == GUMBO_NODE_WHITESPACE)) {
     GumboText* prev_data = &prev->v.text;
-    size_t prev_length = strlen(prev_data->text);
-    size_t added_length = strlen(text_node_data->text);
-    char* merged = gumbo_alloc(prev_length + added_length + 1);
-    memcpy(merged, prev_data->text, prev_length);
-    memcpy(merged + prev_length, text_node_data->text, added_length + 1);
-    gumbo_free((void*) prev_data->text);
-    prev_data->text = merged;
+    size_t merged_length = prev_data->text_length + text_node_data->text_length;
+    if (merged_length >= prev_data->text_capacity) {
+      size_t capacity = 2 * prev_data->text_capacity;
+      if (capacity <= merged_length) {
+        capacity = merged_length + 1;
+      }
+      prev_data->text = gumbo_realloc((void*) prev_data->text, capacity);
+      prev_data->text_capacity = capacity;
+    }
+    memcpy(
+      (char*) prev_data->text + prev_data->text_length,
+      text_node_data->text,
+      text_node_data->text_length + 1
+    );
+    prev_data->text_length = merged_length;
     if (text_node->type == GUMBO_NODE_TEXT) {
       prev->type = GUMBO_NODE_TEXT;
     }
@@ -1107,6 +1117,8 @@ static void append_comment_node (
   comment->type = GUMBO_NODE_COMMENT;
   comment->parse_flags = GUMBO_INSERTION_NORMAL;
   comment->v.text.text = token->v.text;
+  comment->v.text.text_length = 0;
+  comment->v.text.text_capacity = 0;
   comment->v.text.original_text = token->original_text;
   comment->v.text.start_pos = token->position;
   append_node(node, comment);

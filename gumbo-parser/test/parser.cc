@@ -2474,6 +2474,22 @@ TEST_F(GumboParserTest, FosterParentingTextMergedAcrossMultipleFlushes) {
   ASSERT_EQ(0, GetChildCount(tr));
 }
 
+TEST_F(GumboParserTest, FosterParentingTextMergedIntoSpareCapacity) {
+  // Enough runs that some merges fit in the space left by an earlier
+  // reallocation, and others do not.
+  Parse("A<table> B</td> C</td> D</td> E</td> F</table>");
+
+  GumboNode* body;
+  GetAndAssertBody(root_, &body);
+  ASSERT_EQ(2, GetChildCount(body));
+
+  GumboNode* text = GetChild(body, 0);
+  ASSERT_EQ(GUMBO_NODE_TEXT, text->type);
+  EXPECT_STREQ("A B C D E F", text->v.text.text);
+  EXPECT_EQ(strlen(text->v.text.text), text->v.text.text_length);
+  EXPECT_LT(text->v.text.text_length, text->v.text.text_capacity);
+}
+
 // stop_on_first_error can end the tree construction loop on the same iteration
 // that freed an unknown end tag's name. finish_parsing then still sees that
 // token as current. Before the fix in pop_current_node this aborted on
