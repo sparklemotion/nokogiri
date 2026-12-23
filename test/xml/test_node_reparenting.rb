@@ -612,6 +612,63 @@ module Nokogiri
           end
         end
 
+        describe "given an Attr as the pivot" do
+          let(:doc) { Nokogiri::XML(%(<root a="1" b="2"/>)) }
+          let(:attr) { doc.root.attribute_nodes.first }
+
+          it "allows #add_child to add a Text node" do
+            attr.add_child(doc.create_text_node("x"))
+
+            assert_equal(%(<root a="1x" b="2"/>), doc.root.to_xml)
+          end
+
+          [:add_next_sibling, :add_previous_sibling, :after, :before, :replace, :swap].each do |method|
+            describe "##{method}" do
+              {
+                "a Text node" => -> { doc.create_text_node("x") },
+                "a Comment node" => -> { doc.create_comment("x") },
+                "a ProcessingInstruction node" => -> { Nokogiri::XML::ProcessingInstruction.new(doc, "x", "y") },
+                "an Element node" => -> { doc.create_element("x") },
+                "a markup string" => -> { "<x/>" },
+              }.each do |description, reparentee|
+                it "raises an exception when passed #{description}" do
+                  error_class = Nokogiri.jruby? ? RuntimeError : ArgumentError
+                  assert_raises(error_class) { attr.send(method, instance_exec(&reparentee)) }
+
+                  assert_equal(["a", "b"], doc.root.keys)
+                  assert_equal(%(<root a="1" b="2"/>), doc.root.to_xml)
+                end
+              end
+            end
+          end
+
+          {
+            "an empty string" => -> { "" },
+            "an empty NodeSet" => -> { Nokogiri::XML::NodeSet.new(doc) },
+            "an empty DocumentFragment" => -> { Nokogiri::XML::DocumentFragment.new(doc) },
+          }.each do |description, reparentee|
+            [:replace, :swap].each do |method|
+              it "##{method} removes the attribute when passed #{description}" do
+                skip_unless_libxml2("JRuby raises an exception because an Attr has no parent")
+
+                attr.send(method, instance_exec(&reparentee))
+
+                assert_equal(%(<root b="2"/>), doc.root.to_xml)
+              end
+            end
+
+            [:add_next_sibling, :add_previous_sibling, :after, :before, :next=, :previous=].each do |method|
+              it "##{method} does nothing when passed #{description}" do
+                skip_unless_libxml2("JRuby raises an exception because an Attr has no parent")
+
+                attr.send(method, instance_exec(&reparentee))
+
+                assert_equal(%(<root a="1" b="2"/>), doc.root.to_xml)
+              end
+            end
+          end
+        end
+
         describe "#add_previous_sibling" do
           it "should not merge text nodes during the operation" do
             xml = Nokogiri::XML(%(<root>text node</root>))

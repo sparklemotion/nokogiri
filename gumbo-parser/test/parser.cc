@@ -112,6 +112,42 @@ TEST_F(GumboParserTest, NoTreeDepthLimit) {
   GetAndAssertBody(root_, &body);
 }
 
+static std::string UnclosedFormattingElements(int elements, int paragraphs, const std::string& text) {
+  std::string input("<p>");
+  for (int i = 0; i < elements; ++i)
+    input.append("<b class=" + std::to_string(i) + ">");
+  for (int i = 0; i < paragraphs; ++i)
+    input.append("<p>" + text);
+  return input;
+}
+
+TEST_F(GumboParserTest, ClonedFormattingElementsLimitEnforced) {
+  Parse(UnclosedFormattingElements(350, 1000, "x"));
+  ASSERT_EQ(GUMBO_STATUS_TOO_MANY_CLONES, output_->status);
+
+  GumboNode* body;
+  GetAndAssertBody(root_, &body);
+}
+
+TEST_F(GumboParserTest, ClonedFormattingElementsLimitCountsAttributeBytes) {
+  std::string input("<p><b title=" + std::string(100000, 'a') + ">");
+  for (int i = 0; i < 1000; ++i)
+    input.append("<p>x");
+  Parse(input);
+  ASSERT_EQ(GUMBO_STATUS_TOO_MANY_CLONES, output_->status);
+}
+
+TEST_F(GumboParserTest, ClonedFormattingElementsLimitGrowsWithInput) {
+  Parse(UnclosedFormattingElements(10, 40000, std::string(40, 'x')));
+  ASSERT_EQ(GUMBO_STATUS_OK, output_->status);
+}
+
+TEST_F(GumboParserTest, NoTreeDepthLimitMeansNoClonedFormattingElementsLimit) {
+  options_.max_tree_depth = -1;
+  Parse(UnclosedFormattingElements(350, 1000, "x"));
+  ASSERT_EQ(GUMBO_STATUS_OK, output_->status);
+}
+
 TEST_F(GumboParserTest, NullDocument) {
   Parse("");
   ASSERT_EQ(GUMBO_STATUS_OK, output_->status);
@@ -2436,6 +2472,22 @@ TEST_F(GumboParserTest, FosterParentingTextMergedAcrossMultipleFlushes) {
   ASSERT_EQ(GUMBO_NODE_ELEMENT, tr->type);
   EXPECT_EQ(GUMBO_TAG_TR, GetTag(tr));
   ASSERT_EQ(0, GetChildCount(tr));
+}
+
+TEST_F(GumboParserTest, FosterParentingTextMergedIntoSpareCapacity) {
+  // Enough runs that some merges fit in the space left by an earlier
+  // reallocation, and others do not.
+  Parse("A<table> B</td> C</td> D</td> E</td> F</table>");
+
+  GumboNode* body;
+  GetAndAssertBody(root_, &body);
+  ASSERT_EQ(2, GetChildCount(body));
+
+  GumboNode* text = GetChild(body, 0);
+  ASSERT_EQ(GUMBO_NODE_TEXT, text->type);
+  EXPECT_STREQ("A B C D E F", text->v.text.text);
+  EXPECT_EQ(strlen(text->v.text.text), text->v.text.text_length);
+  EXPECT_LT(text->v.text.text_length, text->v.text.text_capacity);
 }
 
 // stop_on_first_error can end the tree construction loop on the same iteration

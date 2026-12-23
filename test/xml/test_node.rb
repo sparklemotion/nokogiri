@@ -164,6 +164,32 @@ module Nokogiri
           assert_instance_of(Nokogiri::XML::Document, nodeset.first.document)
         end
 
+        def test_parse_with_an_invalid_argument_leaves_the_error_handler_untouched
+          doc = Nokogiri::XML("<a/>")
+
+          assert_global_error_handler_untouched_by do
+            assert_raises(TypeError) { doc.root.parse([1]) }
+            assert_raises(TypeError) { doc.root.send(:in_context, "<b/>", "options") }
+          end
+          assert_empty(doc.errors)
+        end
+
+        def test_in_context_reads_the_string_after_converting_the_options
+          skip_unless_libxml2("JRuby does not convert the options with to_int")
+
+          doc = Nokogiri::XML("<a/>")
+          str = +"<old/>"
+          options = Object.new
+          options.define_singleton_method(:to_int) do
+            str.replace("<new>#{"n" * 5000}</new>")
+            0
+          end
+
+          nodes = doc.root.send(:in_context, str, options)
+
+          assert_equal(["new"], nodes.map(&:name))
+        end
+
         def test_parse_error_list
           error_count = xml.errors.length
           xml.root.parse("<hello>")
