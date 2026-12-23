@@ -695,6 +695,49 @@ module Nokogiri
           assert_equal("UTF-8", result)
         end
 
+        def test_read_memory_with_an_invalid_argument_leaves_the_error_handler_untouched
+          assert_global_error_handler_untouched_by do
+            assert_raises(ArgumentError) { Nokogiri::XML::Document.read_memory("<a/>", nil, "UTF-8\0", 0) }
+            assert_raises(ArgumentError) { Nokogiri::XML::Document.read_memory("<a/>", "u\0rl", nil, 0) }
+            assert_raises(TypeError) { Nokogiri::XML::Document.read_memory("<a/>", nil, nil, "options") }
+          end
+        end
+
+        def test_read_memory_reads_the_string_after_converting_the_options
+          skip_unless_libxml2("JRuby does not convert the options with to_int")
+
+          str = +"<old/>"
+          options = Object.new
+          options.define_singleton_method(:to_int) do
+            str.replace("<new>#{"n" * 5000}</new>")
+            0
+          end
+
+          doc = Nokogiri::XML::Document.read_memory(str, nil, nil, options)
+
+          assert_equal("new", doc.root&.name)
+        end
+
+        def test_read_io_with_an_invalid_argument_leaves_the_error_handler_untouched
+          assert_global_error_handler_untouched_by do
+            assert_raises(ArgumentError) { Nokogiri::XML::Document.read_io(StringIO.new("<a/>"), nil, "UTF-8\0", 0) }
+            assert_raises(ArgumentError) { Nokogiri::XML::Document.read_io(StringIO.new("<a/>"), "u\0rl", nil, 0) }
+            assert_raises(TypeError) { Nokogiri::XML::Document.read_io(StringIO.new("<a/>"), nil, nil, "options") }
+          end
+        end
+
+        def test_create_entity_with_an_invalid_argument_leaves_the_error_handler_untouched
+          doc = Nokogiri::XML("<a/>")
+
+          assert_global_error_handler_untouched_by do
+            assert_raises(ArgumentError) { doc.create_entity("a\0b") }
+            assert_raises(TypeError) { doc.create_entity("ent", "type") }
+            assert_raises(ArgumentError) { doc.create_entity("ent", EntityDecl::EXTERNAL_GENERAL_PARSED, "i\0d") }
+            assert_raises(ArgumentError) { doc.create_entity("ent", EntityDecl::EXTERNAL_GENERAL_PARSED, nil, "s\0id") }
+            assert_raises(ArgumentError) { doc.create_entity("ent", EntityDecl::INTERNAL_GENERAL, nil, nil, "c\0") }
+          end
+        end
+
         def test_memory_explosion_on_invalid_xml
           doc = Nokogiri::XML("<<<")
           refute_nil(doc)
