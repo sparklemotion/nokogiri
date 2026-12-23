@@ -79,6 +79,7 @@ perform_parse(const GumboOptions *options, VALUE input)
       break;
     case GUMBO_STATUS_TOO_MANY_ATTRIBUTES:
     case GUMBO_STATUS_TREE_TOO_DEEP:
+    case GUMBO_STATUS_TOO_MANY_CLONES:
       gumbo_destroy_output(output);
       rb_raise(rb_eArgError, "%s", status_string);
     case GUMBO_STATUS_OUT_OF_MEMORY:
