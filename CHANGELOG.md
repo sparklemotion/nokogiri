@@ -51,6 +51,7 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 * [CRuby] Fix compilation of the vendored libgumbo on OpenBSD, broken since v1.19.5 because OpenBSD defines `__malloc` as a macro. (#3758) @flavorjones
 * [CRuby] `XML::Schema.from_document` no longer frees comment and processing-instruction nodes that Ruby has wrapped. Previously the Ruby objects were left pointing at freed memory. `from_document` now parses a copy of the document whenever Ruby has wrapped any of its nodes. (#3782) @flavorjones
 * [JRuby] `XML::Reader` no longer raises `EmptyStackException` on an `xml:base` that is not an `http://` URI on an element with no inherited base, nor `StringIndexOutOfBoundsException` on `xml:base="/"`. `Reader#base_uri` now resolves `xml:base` against the inherited base with `java.net.URI`, is inherited by elements with no attributes, no longer depends on attribute order, and is `nil` when `xml:base` is not a valid URI reference and an inherited base exists. As on CRuby, `xlink:href` no longer sets `base_uri`. This has been broken since v1.5.0. (#3825) @flavorjones
+* [CRuby] gumbo: `gumbo_parse_with_options` no longer leaks memory when `stop_on_first_error` is set and the parse stops before the parser reprocesses the current token. This is a C API path; it is not reachable from Ruby, because Nokogiri never sets `stop_on_first_error`. (#3747) @flavorjones
 
 
 
