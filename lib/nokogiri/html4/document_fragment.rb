@@ -149,7 +149,11 @@ module Nokogiri
           self.errors = document.errors - preexisting_errors
         else
           # This is a horrible hack, but I don't care
-          body_tag = /^\s*?<body/i.match?(input)
+          #
+          # "[^\S\n]" is "\s" without newline. Matching newlines here takes quadratic time on JRuby.
+          # The quantifier is lazy because a greedy one makes CRuby allocate memory in proportion to a
+          # run of spaces.
+          body_tag = /^[^\S\n]*?<body/i.match?(input)
 
           temp_doc = HTML4::Document.parse("<html><body>#{input}", nil, document.encoding, options)
           bodies = temp_doc.xpath("/html/body")

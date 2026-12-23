@@ -58,6 +58,11 @@ module Nokogiri
           assert_match(/^<body>/, fragment.to_s)
         end
 
+        def test_body_fragment_should_contain_body_after_blank_lines
+          fragment = Nokogiri::HTML4::DocumentFragment.parse("\n \n\t<body><div>foo</div></body>")
+          assert_match(/^<body>/, fragment.to_s)
+        end
+
         def test_nonbody_fragment_should_not_contain_body
           fragment = Nokogiri::HTML4::DocumentFragment.parse("<div>foo</div>")
           assert_match(/^<div>/, fragment.to_s)
