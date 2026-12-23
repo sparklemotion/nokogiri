@@ -424,6 +424,43 @@ describe "XInclude of a network resource" do
         end
       end
 
+      describe "with XINCLUDE and NONET set on a Reader" do
+        before do
+          if parse == "text" && Nokogiri.uses_libxml?("< 2.14")
+            skip("libxml2 < 2.14 has no per-reader resource loader")
+          end
+        end
+
+        it "Reader from a string does not hit the network" do
+          refute_network_connection do |url|
+            ignoring_syntax_errors do
+              Nokogiri::XML::Reader(xml_including(url, parse:)) { |config| config.xinclude.nonet }.each(&:itself)
+            end
+          end
+        end
+
+        it "Reader from an IO does not hit the network" do
+          refute_network_connection do |url|
+            ignoring_syntax_errors do
+              Nokogiri::XML::Reader(StringIO.new(xml_including(url, parse:))) { |config| config.xinclude.nonet }.each(&:itself)
+            end
+          end
+        end
+
+        it "Reader of a local file that includes a network resource does not hit the network" do
+          refute_network_connection do |url|
+            Tempfile.create(["nested", ".xml"]) do |file|
+              file.write(xml_including(url, parse:))
+              file.close
+              ignoring_syntax_errors do
+                xml = xml_including(file_url_for(file.path), parse: "xml")
+                Nokogiri::XML::Reader(xml) { |config| config.xinclude.nonet }.each(&:itself)
+              end
+            end
+          end
+        end
+      end
+
       describe "with NONET turned off" do
         before { skip("libxml2 has no HTTP support") unless Nokogiri.uses_libxml? && Nokogiri::LIBXML_HTTP_ENABLED }
 
@@ -448,6 +485,14 @@ describe "XInclude of a network resource" do
           assert_network_connection do |url|
             ignoring_syntax_errors do
               Nokogiri::XML(xml_including(url, parse:)).do_xinclude { |config| config.nononet }
+            end
+          end
+        end
+
+        it "Reader with XINCLUDE hits the network" do
+          assert_network_connection do |url|
+            ignoring_syntax_errors do
+              Nokogiri::XML::Reader(xml_including(url, parse:)) { |config| config.xinclude.nononet }.each(&:itself)
             end
           end
         end
