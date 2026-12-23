@@ -9,6 +9,7 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 ### Security
 
 * [CRuby] (Medium) `HTML4::DocumentFragment.parse` and `XML::DocumentFragment.parse` without a context node no longer take quadratic time on input with many consecutive top-level comments, processing instructions or text nodes. See [GHSA-v6f4-g4fj-6x42](https://github.com/sparklemotion/nokogiri/security/advisories/GHSA-v6f4-g4fj-6x42) for more information.
+* [CRuby] (Low) Fixed two memory errors after a node is moved into another document. A `NodeSet` whose nodes were added to another document could read freed memory after GC, and after GC compaction `Node#parent` on a former child of the moved node could return an unrelated or freed object. See [GHSA-g59j-gjv3-8h48](https://github.com/sparklemotion/nokogiri/security/advisories/GHSA-g59j-gjv3-8h48) for more information.
 
 
 ### Dependencies

@@ -164,6 +164,7 @@ typedef struct _nokogiriTuple {
   VALUE         doc;
   st_table     *unlinkedNodes;
   VALUE         node_cache;
+  VALUE         reparented_node_wrappers;
 } nokogiriTuple;
 typedef nokogiriTuple *nokogiriTuplePtr;
 
@@ -231,6 +232,7 @@ void noko_xml_sax_parser_context_set_encoding(xmlParserCtxtPtr c_context, VALUE 
 #define DOC_RUBY_OBJECT(x) (((nokogiriTuplePtr)(x->_private))->doc)
 #define DOC_UNLINKED_NODE_HASH(x) (((nokogiriTuplePtr)(x->_private))->unlinkedNodes)
 #define DOC_NODE_CACHE(x) (((nokogiriTuplePtr)(x->_private))->node_cache)
+#define DOC_REPARENTED_NODE_WRAPPERS(x) (((nokogiriTuplePtr)(x->_private))->reparented_node_wrappers)
 #define NOKOGIRI_NAMESPACE_EH(node) ((node)->type == XML_NAMESPACE_DECL)
 
 #define DISCARD_CONST_QUAL(t, v) ((t)(uintptr_t)(v))

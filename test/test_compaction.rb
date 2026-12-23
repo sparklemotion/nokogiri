@@ -31,6 +31,24 @@ describe "compaction" do
         doc.root.children.each(&:inspect)
       end
     end
+
+    it "returns a node moved into another document as the parent of its former child" do
+      skip if skip_compaction_tests
+
+      doc1 = Nokogiri::XML("<a><x><c/></x></a>")
+      doc2 = Nokogiri::XML("<b/>")
+      child = doc1.at_css("c")
+
+      # Move the node in a separate frame so a live stack reference cannot pin its Ruby object.
+      # An Array does not pin its elements.
+      holder = -> { [doc1.at_css("x")].each { |node| doc2.root.add_child(node) } }.call
+
+      refute_valgrind_errors do
+        gc_verify_compaction_references
+
+        assert_same(holder.first, child.parent)
+      end
+    end
   end
 
   describe Nokogiri::XML::Namespace do
