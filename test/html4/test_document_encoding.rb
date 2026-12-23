@@ -180,6 +180,38 @@ class TestNokogiriHtmlDocument < Nokogiri::TestCase
           end
         end
 
+        it "uses the meta tag's charset when the same line has another charset later" do
+          skip_if_libxml2_lacks_iconv
+
+          html = <<~HTML.b
+            <meta http-equiv="Content-Type" content="text/html; charset=EUC-JP"><form action="/?charset=UTF-8">
+          HTML
+
+          assert_equal("EUC-JP", Nokogiri::HTML4(html).encoding)
+        end
+
+        it "ignores a charset on a later line of another meta tag" do
+          skip_if_libxml2_lacks_iconv
+
+          html = <<~HTML.b
+            <meta name="description"
+              content="how to set charset=UTF-8">
+            <meta http-equiv="Content-Type" content="text/html; charset=EUC-JP">
+          HTML
+
+          assert_equal("EUC-JP", Nokogiri::HTML4(html).encoding)
+        end
+
+        it "uses the charset of a meta tag in the body" do
+          skip_if_libxml2_lacks_iconv
+
+          html = <<~HTML.b
+            <p>hello</p><meta http-equiv="Content-Type" content="text/html; charset=EUC-JP">
+          HTML
+
+          assert_equal("EUC-JP", Nokogiri::HTML4(html).encoding)
+        end
+
         describe "error handling" do
           RAW = "<html><body><div></foo>"
 

@@ -61,8 +61,8 @@ module Nokogiri
           (return Nokogiri.XML(m[1]).encoding)
 
         if Nokogiri.jruby?
-          (m = chunk.match(/(<meta\s)(.*)(charset\s*=\s*([\w-]+))(.*)/i)) &&
-            (return m[4])
+          (m = chunk.match(/<meta\s[^<>\n]*charset\s*=\s*([\w-]+)/i)) &&
+            (return m[1])
           catch(:encoding_found) do
             Nokogiri::HTML4::SAX::Parser.new(JumpSAXHandler.new(:encoding_found)).parse(chunk)
             nil

@@ -12,4 +12,12 @@ class TestBenchDocumentEncoding < Nokogiri::TestBenchmark
       Nokogiri::HTML4(redos_string)
     end
   end
+
+  describe "encoding detection in a binary string" do
+    bench_range { bench_linear(1_000, 6_000, 1_000) }
+
+    bench("many meta tags on a line") do
+      assert_subquadratic { |n| Nokogiri::HTML4(("<meta " * n).b) }
+    end
+  end
 end
