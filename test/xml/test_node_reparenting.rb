@@ -859,6 +859,33 @@ module Nokogiri
               assert_match(/cycle detected/, exception.message)
             end
           end
+
+          {
+            "parent=" => ->(a, b, c) { a.parent = b },
+            "add_child under a child" => ->(a, b, c) { b.add_child(a) },
+            "add_child under a grandchild" => ->(a, b, c) { c.add_child(a) },
+            "add_child under itself" => ->(a, b, c) { a.add_child(a) },
+            "replace" => ->(a, b, c) { b.replace(a) },
+            "add_next_sibling" => ->(a, b, c) { c.add_next_sibling(a) },
+            "add_previous_sibling" => ->(a, b, c) { c.add_previous_sibling(a) },
+          }.each do |operation, reparent|
+            it "leaves the document unchanged when #{operation} raises" do
+              doc = Nokogiri::XML("<root><a><b><c/></b></a></root>")
+              a = doc.at_css("a")
+              b = doc.at_css("b")
+              c = doc.at_css("c")
+              original = doc.to_xml
+
+              exception = assert_raises(RuntimeError) { reparent.call(a, b, c) }
+
+              assert_match(Nokogiri.jruby? ? /HIERARCHY_REQUEST_ERR/ : /cycle detected/, exception.message)
+
+              assert_equal("root", a.parent.name)
+              assert_equal("a", b.parent.name)
+              assert_equal("b", c.parent.name)
+              assert_equal(original, doc.to_xml)
+            end
+          end
         end
 
         # https://github.com/sparklemotion/nokogiri/issues/3459
