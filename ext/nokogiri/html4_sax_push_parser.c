@@ -12,9 +12,11 @@ noko_html4_sax_push_parser__native_write(VALUE self, VALUE rb_chunk, VALUE rb_la
   const char *chunk = NULL;
   int size = 0;
   int status = 0;
+  nokogiriSaxParse parse;
   libxmlStructuredErrorHandlerState handler_state;
 
   ctx = noko_xml_sax_push_parser_unwrap(self);
+  noko_xml_sax_push_parser_check_stopped(ctx);
 
   if (Qnil != rb_chunk) {
     chunk = StringValuePtr(rb_chunk);
@@ -23,9 +25,13 @@ noko_html4_sax_push_parser__native_write(VALUE self, VALUE rb_chunk, VALUE rb_la
 
   noko__structured_error_func_save_and_set(&handler_state, NULL, NULL);
 
+  noko_xml_sax_parse_begin(&parse, rb_iv_get(self, "@sax_parser"), ctx);
+
   status = htmlParseChunk(ctx, chunk, size, Qtrue == rb_last_chunk ? 1 : 0);
 
   noko__structured_error_func_restore(&handler_state);
+
+  noko_xml_sax_parse_end(&parse);
 
   if ((status != 0) && !(xmlCtxtGetOptions(ctx) & XML_PARSE_RECOVER)) {
     // TODO: there appear to be no tests for this block
@@ -76,7 +82,6 @@ noko_html4_sax_push_parser__initialize_native(
   }
 
   ctx->userData = ctx;
-  ctx->_private = (void *)rb_xml_sax;
 
   DATA_PTR(self) = ctx;
   return self;
