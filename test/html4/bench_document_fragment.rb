@@ -9,5 +9,9 @@ class TestBenchHTML4DocumentFragment < Nokogiri::TestBenchmark
     bench("many comments") do
       assert_subquadratic { |n| Nokogiri::HTML4::DocumentFragment.parse("<!---->" * n) }
     end
+
+    bench("many newlines before a body tag") do
+      assert_subquadratic { |n| Nokogiri::HTML4::DocumentFragment.parse(("\n" * n) + "x<body") }
+    end
   end
 end
