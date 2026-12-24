@@ -56,21 +56,26 @@ module Nokogiri
         assert_nil(entity.child)
       end
 
-      def test_predefined_entity_reference_siblings_skip_static_declaration
+      def test_predefined_entity_reference_add_child_does_not_mutate_static_declaration
         # https://github.com/sparklemotion/nokogiri/issues/3816
+        #
+        # The static declaration is shared, so adding a child must not link the
+        # node onto it. Otherwise the node shows up as a child of other
+        # references to the same entity, including references in other documents.
         doc = Nokogiri::XML("<root/>")
         entity = Nokogiri::XML::EntityReference.new(doc, "amp")
         div = Nokogiri::XML::Node.new("div", doc)
-        span = Nokogiri::XML::Node.new("span", doc)
 
         entity.add_child(div)
-        entity.add_child(span)
+        entity.prepend_child(Nokogiri::XML::Node.new("span", doc))
 
-        assert_nil(div.previous_sibling)
-        assert_equal(span, div.next_sibling)
-        assert_equal(div, span.previous_sibling)
-        assert_nil(span.next_sibling)
-        assert_equal(div, entity.child)
+        assert_nil(entity.child)
+        assert_nil(div.parent)
+        assert_equal("&amp;", entity.to_xml)
+        assert_equal("&", entity.content)
+
+        other = Nokogiri::XML::EntityReference.new(Nokogiri::XML("<other/>"), "amp")
+        assert_nil(other.child)
       end
 
       def test_children_should_always_be_empty

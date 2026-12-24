@@ -229,6 +229,28 @@ reparent_node_with(VALUE pivot_obj, VALUE reparentee_obj, pivot_reparentee_func 
   Noko_Node_Get_Struct(pivot_obj, xmlNode, pivot);
 
   /*
+   * libxml2 points a predefined entity reference at its static entity
+   * declaration, which has no document and is shared by every reference to
+   * that entity. Linking a node next to that declaration would mutate the
+   * shared struct and make the added node visible from unrelated references,
+   * including references in other documents (see #3816). Leave the tree
+   * unchanged instead.
+   */
+  if (prf == xmlAddChild) {
+    if (pivot->type == XML_ENTITY_REF_NODE && pivot->children && pivot->children->doc == NULL) {
+      return reparentee_obj;
+    }
+  } else if (prf == xmlAddPrevSibling) {
+    if (pivot->prev && pivot->prev->doc == NULL) {
+      return reparentee_obj;
+    }
+  } else if (prf == xmlAddNextSibling) {
+    if (pivot->doc == NULL) {
+      return reparentee_obj;
+    }
+  }
+
+  /*
    * Check if nodes given are appropriate to have a parent-child
    * relationship, based on the DOM specification.
    *
