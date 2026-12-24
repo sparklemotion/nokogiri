@@ -7,6 +7,8 @@ module Nokogiri
   module XML
     class TestNodeEncoding < Nokogiri::TestCase
       def test_serialize_encoding_xml
+        skip_if_libxml2_lacks_iconv
+
         @xml = Nokogiri::XML(File.open(SHIFT_JIS_XML))
         assert_equal(
           @xml.encoding.downcase,
@@ -67,6 +69,8 @@ module Nokogiri
       eoxml
 
       def test_namespace
+        skip_if_libxml2_lacks_iconv
+
         doc = Nokogiri::XML(VEHICLE_XML.encode("Shift_JIS"), nil, "Shift_JIS")
         assert_equal("Shift_JIS", doc.encoding)
         n = doc.xpath("//part:tire", { "part" => "http://schwinn.com/" }).first
@@ -76,6 +80,8 @@ module Nokogiri
       end
 
       def test_namespace_as_hash
+        skip_if_libxml2_lacks_iconv
+
         doc = Nokogiri::XML(VEHICLE_XML.encode("Shift_JIS"), nil, "Shift_JIS")
         assert_equal("Shift_JIS", doc.encoding)
         assert(n = doc.xpath("//car").first)

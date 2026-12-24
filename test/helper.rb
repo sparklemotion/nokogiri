@@ -81,6 +81,10 @@ module Nokogiri
       skip(msg) unless Nokogiri.uses_libxml?
     end
 
+    def skip_if_libxml2_lacks_iconv(msg = "libxml2 without iconv does not pass this test")
+      skip(msg) if Nokogiri.uses_libxml? && !Nokogiri::VersionInfo.instance.libxml2_has_iconv?
+    end
+
     def skip_unless_libxml2_patch(patch_name)
       patch_dir = File.join(__dir__, "..", "patches", "libxml2")
       if File.directory?(patch_dir) && !File.exist?(File.join(patch_dir, patch_name))
@@ -94,6 +98,26 @@ module Nokogiri
 
     def skip_unless_jruby(msg = "this test should only run with jruby")
       skip(msg) unless Nokogiri.jruby?
+    end
+
+    # Asserts that the block leaves libxml2's global error handler as it found it, so that a later
+    # libxml2 error does not reach an errors array belonging to a call in the block.
+    def assert_global_error_handler_untouched_by
+      skip_unless_libxml2("libxml2's global error handler is specific to CRuby")
+
+      doc = Nokogiri::XML("<a/>")
+      report_a_global_error = -> { doc.write_to(StringIO.new, encoding: "not-an-encoding") }
+      Nokogiri::Test.__foreign_error_handler { @fake_error_handler_called = true }
+
+      report_a_global_error.call
+      skip("this libxml2 does not report an unknown output encoding") unless @fake_error_handler_called
+      @fake_error_handler_called = false
+
+      yield
+
+      report_a_global_error.call
+      assert(@fake_error_handler_called, "the global error handler should still be installed")
+      @fake_error_handler_called = false
     end
 
     def truffleruby_system_libraries?

@@ -259,6 +259,27 @@ module Nokogiri
         assert_raises(RuntimeError) { xslt.transform(doc) }
       end
 
+      def test_xslt_transform_error_reported_without_transform_context
+        # libxslt reports some errors, like this one, directly to the global generic error handler
+        # and not to the transform context's error handler.
+        skip_unless_libxml2("libxslt-specific error reporting")
+
+        xslt = Nokogiri::XSLT(<<~EOX)
+          <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" >
+            <xsl:template match="/">
+              <xsl:value-of select="format-number(1.5, '0.0.0')" />
+            </xsl:template>
+          </xsl:stylesheet>
+        EOX
+
+        exception = assert_raises(RuntimeError) { xslt.transform(Nokogiri::XML("<root />")) }
+        if truffleruby_system_libraries?
+          assert_includes(exception.message, "xslt_generic_error_handler: %s")
+        else
+          assert_includes(exception.message, "error in format string")
+        end
+      end
+
       def test_xslt_parse_error
         xslt_str = <<~EOX
           <xsl:stylesheet version="1.0"
@@ -431,6 +452,36 @@ module Nokogiri
             assert_equal(1, entry.children.length)
             assert_equal("   ", entry.children.first.content, "original doc is unmodified")
           end
+        end
+      end
+
+      describe "xsl:message" do
+        let(:stylesheet) do
+          Nokogiri::XSLT(<<~XSL)
+            <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+              <xsl:template match="/">
+                <out>
+                  <xsl:if test="//empty"><xsl:message terminate="yes"/></xsl:if>
+                  <xsl:if test="//note"><xsl:message>just a note</xsl:message></xsl:if>
+                </out>
+              </xsl:template>
+            </xsl:stylesheet>
+          XSL
+        end
+
+        it "raises when the message text is non-empty" do
+          skip_unless_libxml2("JRuby uses Xalan, not libxslt")
+
+          e = assert_raises(RuntimeError) { stylesheet.transform(Nokogiri::XML("<a><note/></a>")) }
+          expected = truffleruby_system_libraries? ? "xslt_generic_error_handler: %s" : "just a note"
+          assert_includes(e.message, expected)
+        end
+
+        it "raises when an empty message terminates the transform" do
+          skip_unless_libxml2("JRuby uses Xalan, not libxslt")
+
+          e = assert_raises(RuntimeError) { stylesheet.transform(Nokogiri::XML("<a><empty/></a>")) }
+          assert_match(/could not perform xslt transform/, e.message)
         end
       end
 

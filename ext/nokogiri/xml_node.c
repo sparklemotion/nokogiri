@@ -237,6 +237,10 @@ reparent_node_with(VALUE pivot_obj, VALUE reparentee_obj, pivot_reparentee_func 
   if (prf == xmlAddChild) {
     parent = pivot;
   } else {
+    /* libxml2 would link the reparentee into the owning element's attribute list. */
+    if (pivot->type == XML_ATTRIBUTE_NODE) {
+      rb_raise(rb_eArgError, "cannot reparent %s there", rb_obj_classname(reparentee_obj));
+    }
     parent = pivot->parent;
   }
 
@@ -2202,7 +2206,33 @@ _noko_xml_node_process_xinclude_subtree(xmlNodePtr c_node, int c_flags)
 
   noko__structured_error_func_save_and_set(&handler_state, (void *)rb_errors, noko__error_array_pusher);
 
+  /*
+   * libxml2 < 2.15.4 does not pass NONET to the loader for parse="text" includes, and libxml2 2.15.0
+   * removed the HTTP client.
+   */
+#ifdef HAVE_XMLSCHEMASETRESOURCELOADER
+  xmlXIncludeCtxtPtr c_xinclude_context = xmlXIncludeNewContext(c_node->doc);
+  xmlXIncludeSetFlags(c_xinclude_context, c_flags);
+  if (c_flags & XML_PARSE_NONET) {
+    xmlXIncludeSetResourceLoader(c_xinclude_context, noko_xml_schema__nonet_resource_loader, NULL);
+  }
+
+  status = xmlXIncludeProcessNode(c_xinclude_context, c_node);
+
+  xmlXIncludeFreeContext(c_xinclude_context);
+#else
+  xmlExternalEntityLoader saved_loader = 0;
+  if (c_flags & XML_PARSE_NONET) {
+    saved_loader = xmlGetExternalEntityLoader();
+    xmlSetExternalEntityLoader(xmlNoNetExternalEntityLoader);
+  }
+
   status = xmlXIncludeProcessTreeFlags(c_node, c_flags);
+
+  if (saved_loader) {
+    xmlSetExternalEntityLoader(saved_loader);
+  }
+#endif
 
   noko__structured_error_func_restore(&handler_state);
 
@@ -2298,6 +2328,11 @@ in_context(VALUE self, VALUE _str, VALUE _options)
 
   Noko_Node_Get_Struct(self, xmlNode, node);
 
+  /* convert the arguments before the error handler is installed, because these can raise */
+  int c_options     = (int)NUM2INT(_options);
+  const char *c_str = StringValuePtr(_str);
+  int c_str_len     = (int)RSTRING_LEN(_str);
+
   doc = DOC_RUBY_OBJECT(node->doc);
   err = rb_iv_get(doc, "@errors");
   doc_is_empty = (node->doc->children == NULL) ? 1 : 0;
@@ -2312,9 +2347,7 @@ in_context(VALUE self, VALUE _str, VALUE _options)
    *
    * http://git.gnome.org/browse/libxml2/tree/parser.c#n13177
    * */
-  error = xmlParseInNodeContext(node, StringValuePtr(_str),
-                                (int)RSTRING_LEN(_str),
-                                (int)NUM2INT(_options), &list);
+  error = xmlParseInNodeContext(node, c_str, c_str_len, c_options, &list);
 
   /* xmlParseInNodeContext should not mutate the original document or node,
    * so reassigning these pointers should be OK.  The reason we're reassigning

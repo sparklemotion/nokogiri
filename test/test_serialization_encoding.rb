@@ -45,6 +45,8 @@ class TestSerializationEncoding < Nokogiri::TestCase
         matrix_entry[:documents].each do |document|
           describe document[:encoding] do
             it "serializes with the expected encoding" do
+              skip_if_libxml2_lacks_iconv
+
               doc = klass.parse(
                 File.read(
                   document[:path],

@@ -16,6 +16,7 @@
 */
 
 #include <assert.h>
+#include <limits.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -58,6 +59,11 @@ const GumboOptions kGumboDefaultOptions = {
   .fragment_context_has_form_ancestor = false,
   .parse_noscript_content_as_text = false,
 };
+
+// The parser stops when the formatting elements it has cloned exceed
+// kClonedBytesAllowance plus kClonedBytesPerInputByte for each byte of input.
+static const size_t kClonedBytesAllowance = 32 * 1024 * 1024;
+static const size_t kClonedBytesPerInputByte = 128;
 
 #define STRING(s) {.data = s, .length = sizeof(s) - 1}
 #define TERMINATOR {.data = NULL, .length = 0}
@@ -208,6 +214,10 @@ typedef struct GumboInternalParserState {
   // https://html.spec.whatwg.org/multipage/parsing.html#the-list-of-active-formatting-elements
   GumboVector /*GumboNode*/ _active_formatting_elements;
 
+  // The size of the nodes, attributes and attribute strings that clone_node()
+  // has allocated. Vector buffers and allocator overhead are not counted.
+  size_t _cloned_bytes;
+
   // The stack of template insertion modes.
   // https://html.spec.whatwg.org/multipage/parsing.html#the-insertion-mode
   GumboVector /*InsertionMode*/ _template_insertion_modes;
@@ -356,6 +366,7 @@ static void parser_state_init(GumboParser* parser) {
   gumbo_character_token_buffer_init(&parser_state->_table_character_tokens);
   gumbo_vector_init(10, &parser_state->_open_elements);
   gumbo_vector_init(5, &parser_state->_active_formatting_elements);
+  parser_state->_cloned_bytes = 0;
   gumbo_vector_init(5, &parser_state->_template_insertion_modes);
   parser_state->_head_element = NULL;
   parser_state->_form_element = NULL;
@@ -960,6 +971,8 @@ static void maybe_flush_text_node_buffer(GumboParser* parser) {
   GumboNode* text_node = create_node(buffer_state->_type);
   GumboText* text_node_data = &text_node->v.text;
   text_node_data->text = gumbo_string_buffer_to_string(&buffer_state->_buffer);
+  text_node_data->text_length = buffer_state->_buffer.length;
+  text_node_data->text_capacity = buffer_state->_buffer.length + 1;
   text_node_data->original_text.data = buffer_state->_start_original_text;
   text_node_data->original_text.length =
       state->_current_token->original_text.data -
@@ -988,13 +1001,21 @@ static void maybe_flush_text_node_buffer(GumboParser* parser) {
       (text_node->type == GUMBO_NODE_TEXT ||
        text_node->type == GUMBO_NODE_WHITESPACE)) {
     GumboText* prev_data = &prev->v.text;
-    size_t prev_length = strlen(prev_data->text);
-    size_t added_length = strlen(text_node_data->text);
-    char* merged = gumbo_alloc(prev_length + added_length + 1);
-    memcpy(merged, prev_data->text, prev_length);
-    memcpy(merged + prev_length, text_node_data->text, added_length + 1);
-    gumbo_free((void*) prev_data->text);
-    prev_data->text = merged;
+    size_t merged_length = prev_data->text_length + text_node_data->text_length;
+    if (merged_length >= prev_data->text_capacity) {
+      size_t capacity = 2 * prev_data->text_capacity;
+      if (capacity <= merged_length) {
+        capacity = merged_length + 1;
+      }
+      prev_data->text = gumbo_realloc((void*) prev_data->text, capacity);
+      prev_data->text_capacity = capacity;
+    }
+    memcpy(
+      (char*) prev_data->text + prev_data->text_length,
+      text_node_data->text,
+      text_node_data->text_length + 1
+    );
+    prev_data->text_length = merged_length;
     if (text_node->type == GUMBO_NODE_TEXT) {
       prev->type = GUMBO_NODE_TEXT;
     }
@@ -1096,6 +1117,8 @@ static void append_comment_node (
   comment->type = GUMBO_NODE_COMMENT;
   comment->parse_flags = GUMBO_INSERTION_NORMAL;
   comment->v.text.text = token->v.text;
+  comment->v.text.text_length = 0;
+  comment->v.text.text_capacity = 0;
   comment->v.text.original_text = token->original_text;
   comment->v.text.start_pos = token->position;
   append_node(node, comment);
@@ -1431,6 +1454,7 @@ static bool is_open_element(const GumboParser* parser, const GumboNode* node) {
 // This doesn't support custom elements because it does not need to at this
 // time.
 static GumboNode* clone_node (
+  GumboParser* parser,
   GumboNode* node,
   GumboParseFlags reason
 ) {
@@ -1447,6 +1471,7 @@ static GumboNode* clone_node (
   GumboElement* element = &new_node->v.element;
   gumbo_vector_init(1, &element->children);
 
+  size_t cloned_bytes = sizeof(GumboNode);
   const GumboVector* old_attributes = &node->v.element.attributes;
   gumbo_vector_init(old_attributes->length, &element->attributes);
   for (unsigned int i = 0; i < old_attributes->length; ++i) {
@@ -1456,7 +1481,9 @@ static GumboNode* clone_node (
     attr->name = gumbo_strdup(old_attr->name);
     attr->value = gumbo_strdup(old_attr->value);
     gumbo_vector_add(attr, &element->attributes);
+    cloned_bytes += sizeof(GumboAttribute) + strlen(attr->name) + 1 + strlen(attr->value) + 1;
   }
+  parser->_parser_state->_cloned_bytes += cloned_bytes;
   return new_node;
 }
 
@@ -1508,6 +1535,7 @@ static void reconstruct_active_formatting_elements(GumboParser* parser) {
     element = elements->data[i];
     assert(element != &kActiveFormattingScopeMarker);
     GumboNode* clone = clone_node (
+      parser,
       element,
       GUMBO_INSERTION_RECONSTRUCTED_FORMATTING_ELEMENT
     );
@@ -2380,7 +2408,7 @@ static void adoption_agency_algorithm(GumboParser* parser, GumboToken* token)
       // Step 14.7.
       // "common ancestor as the intended parent" doesn't actually mean insert
       // it into the common ancestor; that happens below.
-      node = clone_node(node, GUMBO_INSERTION_ADOPTION_AGENCY_CLONED);
+      node = clone_node(parser, node, GUMBO_INSERTION_ADOPTION_AGENCY_CLONED);
       assert(formatting_index >= 0);
       state->_active_formatting_elements.data[formatting_index] = node;
       assert(node_index >= 0);
@@ -2418,6 +2446,7 @@ static void adoption_agency_algorithm(GumboParser* parser, GumboToken* token)
 
     // Step 16.
     GumboNode* new_formatting_node = clone_node (
+      parser,
       formatting_node,
       GUMBO_INSERTION_ADOPTION_AGENCY_CLONED
     );
@@ -4784,6 +4813,16 @@ GumboOutput* gumbo_parse(const char* buffer) {
   );
 }
 
+static size_t max_cloned_bytes(const GumboOptions* options, size_t input_length) {
+  if (
+    options->max_tree_depth == UINT_MAX
+    || input_length > (SIZE_MAX - kClonedBytesAllowance) / kClonedBytesPerInputByte
+  ) {
+    return SIZE_MAX;
+  }
+  return kClonedBytesAllowance + kClonedBytesPerInputByte * input_length;
+}
+
 GumboOutput* gumbo_parse_with_options (
   const GumboOptions* options,
   const char* buffer,
@@ -4810,6 +4849,7 @@ GumboOutput* gumbo_parse_with_options (
   uint_fast32_t loop_count = 0;
 
   const unsigned int max_tree_depth = options->max_tree_depth;
+  const size_t cloned_bytes_limit = max_cloned_bytes(options, length);
   GumboToken token;
 
   do {
@@ -4822,13 +4862,17 @@ GumboOutput* gumbo_parse_with_options (
         adjusted_current_node &&
           adjusted_current_node->v.element.tag_namespace != GUMBO_NAMESPACE_HTML
       );
-      // If the maximum tree depth has been exceeded, proceed as if EOF has been reached.
+      // If a limit has been exceeded, proceed as if EOF has been reached.
       //
       // The parser is pretty fragile. Breaking out of the parsing loop in the middle of
       // the parse can leave the document in an inconsistent state.
       if (unlikely(state->_open_elements.length > max_tree_depth)) {
         parser._output->status = GUMBO_STATUS_TREE_TOO_DEEP;
         gumbo_debug("Tree depth limit exceeded.\n");
+        token.type = GUMBO_TOKEN_EOF;
+      } else if (unlikely(state->_cloned_bytes > cloned_bytes_limit)) {
+        parser._output->status = GUMBO_STATUS_TOO_MANY_CLONES;
+        gumbo_debug("Cloned formatting elements limit exceeded.\n");
         token.type = GUMBO_TOKEN_EOF;
       } else {
         gumbo_lex(&parser, &token);
@@ -4913,6 +4957,10 @@ GumboOutput* gumbo_parse_with_options (
   );
 
   finish_parsing(&parser);
+  // With stop_on_first_error, the loop can end before a token marked for
+  // reprocessing is handled again, so the token still owns its memory.
+  if (state->_reprocess_current_token)
+    gumbo_token_destroy(&token);
   // For API uniformity reasons, if the doctype still has nulls, convert them to
   // empty strings.
   GumboDocument* doc_type = &parser._output->document->v.document;
@@ -4941,6 +4989,8 @@ const char* gumbo_status_to_string(GumboOutputStatus status) {
       return "Attributes per element limit exceeded";
     case GUMBO_STATUS_TREE_TOO_DEEP:
       return "Document tree depth limit exceeded";
+    case GUMBO_STATUS_TOO_MANY_CLONES:
+      return "Cloned formatting elements limit exceeded";
     default:
       return "Unknown GumboOutputStatus value";
   }

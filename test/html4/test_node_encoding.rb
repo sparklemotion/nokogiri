@@ -61,6 +61,8 @@ module Nokogiri
       end
 
       def test_inner_html
+        skip_if_libxml2_lacks_iconv
+
         doc = Nokogiri::HTML4(File.open(SHIFT_JIS_HTML, "rb"))
 
         hello = "こんにちは"

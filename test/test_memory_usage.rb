@@ -442,6 +442,22 @@ class TestMemoryUsage < Nokogiri::TestCase
       end
     end
 
+    it "XSLT#transform doesn't leak the result document when the stylesheet emits xsl:message" do
+      xsl = Nokogiri::XSLT(<<~XSL)
+        <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+          <xsl:template match="/">
+            <xsl:message>note</xsl:message>
+            <out><xsl:copy-of select="."/></out>
+          </xsl:template>
+        </xsl:stylesheet>
+      XSL
+      doc = Nokogiri::XML("<a>#{"<b>hello</b>" * 100}</a>")
+
+      memwatch(__method__) do
+        assert_raises(RuntimeError) { xsl.transform(doc) }
+      end
+    end
+
     describe "when an IO's read raises an exception that is not a StandardError" do
       # https://github.com/sparklemotion/nokogiri/issues/3721
       let(:interrupt) { Class.new(Exception) } # rubocop:disable Lint/InheritException

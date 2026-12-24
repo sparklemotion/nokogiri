@@ -4,7 +4,7 @@ require "helper"
 require "timeout"
 
 class TestBenchCSSTokenizer < Nokogiri::TestBenchmark
-  # JRuby's JIT warmup makes per-call timings too noisy for an R**2 fit;
+  # JRuby's JIT warmup makes per-call timings too noisy to fit;
   # the ReDoS property is a regex property, not an engine one, so MRI
   # coverage is sufficient.
   before { skip("benchmarks are too noisy under JRuby JIT") if Nokogiri.jruby? }
@@ -15,12 +15,14 @@ class TestBenchCSSTokenizer < Nokogiri::TestBenchmark
   describe "css string tokenizer (cross-branch ambiguity)" do
     bench_range { bench_linear(10_000, 60_000, 10_000) }
 
-    bench_performance_linear("redos in STRING rule", 0.99) do |n|
-      Timeout.timeout(5) do
-        payload = %([foo=") + ('\\a' * n) + "x"
-        10.times do
-          Nokogiri::CSS.xpath_for(payload, cache: false)
-        rescue Nokogiri::CSS::SyntaxError
+    bench("redos in STRING rule") do
+      assert_subquadratic do |n|
+        Timeout.timeout(5) do
+          payload = %([foo=") + ('\\a' * n) + "x"
+          10.times do
+            Nokogiri::CSS.xpath_for(payload, cache: false)
+          rescue Nokogiri::CSS::SyntaxError
+          end
         end
       end
     end
@@ -32,12 +34,14 @@ class TestBenchCSSTokenizer < Nokogiri::TestBenchmark
   describe "css string tokenizer (unicode escape length ambiguity)" do
     bench_range { bench_linear(2_000, 12_000, 2_000) }
 
-    bench_performance_linear("redos in unicode escape length", 0.99) do |n|
-      Timeout.timeout(5) do
-        payload = %([foo=") + ('\\aaaaaa' * n) + "x"
-        30.times do
-          Nokogiri::CSS.xpath_for(payload, cache: false)
-        rescue Nokogiri::CSS::SyntaxError
+    bench("redos in unicode escape length") do
+      assert_subquadratic do |n|
+        Timeout.timeout(5) do
+          payload = %([foo=") + ('\\aaaaaa' * n) + "x"
+          30.times do
+            Nokogiri::CSS.xpath_for(payload, cache: false)
+          rescue Nokogiri::CSS::SyntaxError
+          end
         end
       end
     end
@@ -50,12 +54,14 @@ class TestBenchCSSTokenizer < Nokogiri::TestBenchmark
   describe "css ident tokenizer (function-rule failure ambiguity)" do
     bench_range { bench_linear(5_000, 30_000, 5_000) }
 
-    bench_performance_linear("redos in function rule", 0.99) do |n|
-      Timeout.timeout(5) do
-        payload = ('\\aaaaaa' * n) + "X"
-        2.times do
-          Nokogiri::CSS.xpath_for(payload, cache: false)
-        rescue Nokogiri::CSS::SyntaxError
+    bench("redos in function rule") do
+      assert_subquadratic do |n|
+        Timeout.timeout(5) do
+          payload = ('\\aaaaaa' * n) + "X"
+          2.times do
+            Nokogiri::CSS.xpath_for(payload, cache: false)
+          rescue Nokogiri::CSS::SyntaxError
+          end
         end
       end
     end

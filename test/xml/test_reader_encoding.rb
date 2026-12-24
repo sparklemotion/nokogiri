@@ -131,6 +131,8 @@ module Nokogiri
       end
 
       def test_attribute_encoding_issue_2891_correct_encoding_specified_non_utf8
+        skip_if_libxml2_lacks_iconv
+
         xml = <<~XML
           <?xml version="1.0"?>
           <test>\u{82B1}\u{82F1}</test>

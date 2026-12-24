@@ -7,6 +7,8 @@ class TestNokogiriHtmlDocument < Nokogiri::TestCase
   describe "Nokogiri::HTML4::Document" do
     describe "Encoding" do
       def test_encoding
+        skip_if_libxml2_lacks_iconv
+
         doc = Nokogiri::HTML4(File.open(SHIFT_JIS_HTML, "rb"))
 
         hello = "こんにちは"
@@ -21,6 +23,8 @@ class TestNokogiriHtmlDocument < Nokogiri::TestCase
       end
 
       def test_encoding_without_charset
+        skip_if_libxml2_lacks_iconv
+
         doc = Nokogiri::HTML4(File.open(SHIFT_JIS_NO_CHARSET, "r:Shift_JIS:Shift_JIS").read)
 
         hello = "こんにちは"
@@ -50,6 +54,8 @@ class TestNokogiriHtmlDocument < Nokogiri::TestCase
       end
 
       def test_encoding_non_utf8
+        skip_if_libxml2_lacks_iconv
+
         orig = "日本語が上手です"
         bin = Encoding::ASCII_8BIT
         [Encoding::Shift_JIS, Encoding::EUC_JP].each do |enc|
@@ -135,6 +141,8 @@ class TestNokogiriHtmlDocument < Nokogiri::TestCase
         end
 
         it "uses meta charset encoding when present" do
+          skip_if_libxml2_lacks_iconv
+
           html = Nokogiri::HTML4(binopen(METACHARSET_FILE))
           assert_equal("iso-2022-jp", html.encoding)
           assert_equal("たこ焼き仮面", html.title)
@@ -142,6 +150,8 @@ class TestNokogiriHtmlDocument < Nokogiri::TestCase
 
         { "xhtml" => ENCODING_XHTML_FILE, "html" => ENCODING_HTML_FILE }.each do |flavor, file|
           it "detects #{flavor} document encoding" do
+            skip_if_libxml2_lacks_iconv
+
             doc_from_string_enc = Nokogiri::HTML4(binread(file), nil, "Shift_JIS")
             ary_from_string_enc = doc_from_string_enc.xpath("//p/text()").map(&:text)
 
@@ -165,10 +175,6 @@ class TestNokogiriHtmlDocument < Nokogiri::TestCase
 
             assert_equal(evil, ary_from_string_enc)
             assert_equal(evil, ary_from_string)
-
-            next unless !Nokogiri.uses_libxml? || Nokogiri::VersionInfo.instance.libxml2_has_iconv?
-
-            # libxml2 without iconv does not pass this test
             assert_equal(evil, ary_from_file_enc)
             assert_equal(evil, ary_from_file)
           end

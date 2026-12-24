@@ -275,4 +275,42 @@ describe Nokogiri::XML::SAX::PushParser do
     assert_equal [["p", [["id", "asdf&asdf"]]]], parser.document.start_elements
     assert_equal "Paragraph 1 & 2", parser.document.data.join.strip
   end
+
+  it "stops expanding nested entities" do
+    xml = <<~XML
+      <?xml version="1.0"?>
+      <!DOCTYPE root [
+        <!ENTITY e0 "#{"x" * 100}">
+        <!ENTITY e1 "#{"&e0;" * 10}">
+        <!ENTITY e2 "#{"&e1;" * 10}">
+        <!ENTITY e3 "#{"&e2;" * 10}">
+        <!ENTITY e4 "#{"&e3;" * 10}">
+        <!ENTITY e5 "#{"&e4;" * 10}">
+      ]>
+      <root>&e5;</root>
+    XML
+
+    parser = Nokogiri::XML::SAX::PushParser.new(Nokogiri::XML::SAX::Document.new)
+    assert_raises(Nokogiri::XML::SyntaxError) { parser.write(xml, true) }
+  end
+
+  it "raises instead of crashing when used uninitialized" do
+    skip_unless_libxml2("JRuby raises a NullPointerException instead of crashing")
+
+    uninitialized = Nokogiri::XML::SAX::PushParser.allocate
+
+    refute_valgrind_errors do
+      [
+        -> { uninitialized << "<foo/>" },
+        -> { uninitialized.finish },
+        -> { uninitialized.options },
+        -> { uninitialized.options = 0 },
+        -> { uninitialized.replace_entities },
+        -> { uninitialized.replace_entities = true },
+      ].each do |call|
+        error = assert_raises(RuntimeError) { call.call }
+        assert_match(/Uninitialized .* struct/, error.message)
+      end
+    end
+  end
 end

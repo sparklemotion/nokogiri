@@ -22,6 +22,8 @@ module Nokogiri
 
         describe "#encoding" do
           it "describes the document's encoding correctly" do
+            skip_if_libxml2_lacks_iconv
+
             assert_equal("Shift_JIS", shift_jis_document.encoding)
           end
 
@@ -38,6 +40,8 @@ module Nokogiri
 
         describe "#encoding=" do
           it "determines the document's encoding when serialized" do
+            skip_if_libxml2_lacks_iconv
+
             ascii_document.encoding = "UTF-8"
             assert_match("encoding=\"UTF-8\"", ascii_document.to_xml)
 
@@ -51,6 +55,8 @@ module Nokogiri
         end
 
         it "encodes the encoding name as UTF-8" do
+          skip_if_libxml2_lacks_iconv
+
           assert_equal(Encoding::UTF_8, shift_jis_document.encoding.encoding)
         end
 

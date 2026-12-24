@@ -39,6 +39,7 @@
 #include <libxml/xmlreader.h>
 #include <libxml/xmlsave.h>
 #include <libxml/xmlschemas.h>
+#include <libxml/xmlschemastypes.h>
 #include <libxml/HTMLparser.h>
 #include <libxml/HTMLtree.h>
 #include <libxml/relaxng.h>
@@ -258,6 +259,17 @@ void noko__structured_error_func_save_and_set(libxmlStructuredErrorHandlerState 
 void noko__structured_error_func_restore(libxmlStructuredErrorHandlerState *handler_state);
 VALUE noko_xml_syntax_error__wrap(xmlErrorConstPtr error);
 void noko__error_array_pusher(void *ctx, xmlErrorConstPtr error);
+
+#ifdef HAVE_XMLSCHEMASETRESOURCELOADER
+xmlParserErrors noko_xml_schema__nonet_resource_loader(
+  void *data,
+  const char *url,
+  const char *publicId,
+  xmlResourceType type,
+  xmlParserInputFlags flags,
+  xmlParserInputPtr *out
+);
+#endif
 NORETURN_DECL void noko__error_raise(void *ctx, xmlErrorConstPtr error);
 void Nokogiri_marshal_xpath_funcall_and_return_values(xmlXPathParserContextPtr ctx, int nargs, VALUE handler,
     const char *function_name) ;
