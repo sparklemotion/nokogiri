@@ -28,6 +28,51 @@ module Nokogiri
         assert_match(/&#xa;/, doc.to_xml)
       end
 
+      def test_predefined_entity_reference_content_assignment_does_not_crash
+        # https://github.com/sparklemotion/nokogiri/issues/3816
+        #
+        # libxml2 points a predefined entity reference at its static entity
+        # declaration, which has no document. content= must not unlink or pin it.
+        doc = Nokogiri::XML("<root/>")
+
+        ["amp", "lt", "gt", "quot", "apos"].each do |name|
+          entity = Nokogiri::XML::EntityReference.new(doc, name)
+          entity.content = ""
+          entity.native_content = "ignored"
+
+          assert_equal("&#{name};", entity.to_xml)
+        end
+
+        # the static declarations are still intact
+        assert_equal("&", Nokogiri::XML::EntityReference.new(doc, "amp").content)
+        assert_equal("&amp;", Nokogiri::XML::EntityReference.new(doc, "amp").to_xml)
+      end
+
+      def test_predefined_entity_reference_child_does_not_crash
+        # https://github.com/sparklemotion/nokogiri/issues/3816
+        doc = Nokogiri::XML("<root/>")
+        entity = Nokogiri::XML::EntityReference.new(doc, "amp")
+
+        assert_nil(entity.child)
+      end
+
+      def test_predefined_entity_reference_siblings_skip_static_declaration
+        # https://github.com/sparklemotion/nokogiri/issues/3816
+        doc = Nokogiri::XML("<root/>")
+        entity = Nokogiri::XML::EntityReference.new(doc, "amp")
+        div = Nokogiri::XML::Node.new("div", doc)
+        span = Nokogiri::XML::Node.new("span", doc)
+
+        entity.add_child(div)
+        entity.add_child(span)
+
+        assert_nil(div.previous_sibling)
+        assert_equal(span, div.next_sibling)
+        assert_equal(div, span.previous_sibling)
+        assert_nil(span.next_sibling)
+        assert_equal(div, entity.child)
+      end
+
       def test_children_should_always_be_empty
         # https://github.com/sparklemotion/nokogiri/issues/1238
         #
