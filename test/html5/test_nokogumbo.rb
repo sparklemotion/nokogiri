@@ -152,6 +152,28 @@ class TestHtml5Nokogumbo < Nokogiri::TestCase
     assert_raises(ArgumentError) { Nokogiri::HTML5(html, max_attributes: 0) }
   end
 
+  def test_max_attributes_counts_attributes_merged_from_repeated_html_and_body_tags
+    ["html", "body"].each do |name|
+      html = "<!DOCTYPE html><html><body><#{name} a=1 b=2><#{name} b=3 c=4>"
+
+      assert_raises(ArgumentError) { Nokogiri::HTML5(html, max_attributes: 2) }
+
+      doc = Nokogiri::HTML5(html, max_attributes: 3)
+      assert_equal({ "a" => "1", "b" => "2", "c" => "4" }, attributes(doc.at_css(name)))
+
+      doc = Nokogiri::HTML5(html, max_attributes: -1)
+      assert_equal({ "a" => "1", "b" => "2", "c" => "4" }, attributes(doc.at_css(name)))
+    end
+  end
+
+  def test_max_attributes_ignores_duplicates_in_repeated_html_and_body_tags
+    ["html", "body"].each do |name|
+      doc = Nokogiri::HTML5("<!DOCTYPE html><html><body>" + "<#{name} a=1 b=2>" * 3, max_attributes: 2)
+
+      assert_equal({ "a" => "1", "b" => "2" }, attributes(doc.at_css(name)))
+    end
+  end
+
   def test_default_max_attributes
     a = +"a"
     attrs = Array.new(50_000) do
@@ -183,6 +205,13 @@ class TestHtml5Nokogumbo < Nokogiri::TestCase
     doc = Nokogiri::HTML5.fragment(html, max_attributes: -1)
     assert_equal({ "id" => "i", "class" => "c", "title" => "t" }, attributes(doc.at_css("div")))
     assert_equal({ "src" => "s", "alt" => "a" }, attributes(doc.at_css("img")))
+  end
+
+  def test_fragment_max_attributes_counts_attributes_merged_from_repeated_html_tags
+    html = "<html a=1 b=2><html b=3 c=4>x"
+
+    assert_raises(ArgumentError) { Nokogiri::HTML5.fragment(html, max_attributes: 2) }
+    assert_equal("x", Nokogiri::HTML5.fragment(html, max_attributes: 3).to_html)
   end
 
   def test_fragment_default_max_attributes

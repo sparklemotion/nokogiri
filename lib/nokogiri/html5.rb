@@ -151,7 +151,8 @@ module Nokogiri
   # === Attribute limit per element: +max_attributes:+
   #
   # The maximum number of attributes per DOM element is configurable by the +:max_attributes+
-  # option. If a given element would exceed this limit, then an +ArgumentError+ is thrown.
+  # option. If a given element would exceed this limit, then an +ArgumentError+ is thrown. The limit
+  # includes attributes merged into the +html+ or +body+ element from repeated +html+ or +body+ tags.
   #
   # This limit (which defaults to +Nokogiri::Gumbo::DEFAULT_MAX_ATTRIBUTES+) can be removed by
   # giving the option <tt>max_attributes: -1</tt>.
