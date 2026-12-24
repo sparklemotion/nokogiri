@@ -1469,6 +1469,39 @@ TEST_F(GumboParserTest, NoahsArkClause) {
   ASSERT_EQ(1, GetChildCount(red2));
 }
 
+// Returns how many elements the parser reopened in the last paragraph.
+static int CountReopenedElements(GumboNode* root) {
+  GumboNode* body;
+  GetAndAssertBody(root, &body);
+  GumboNode* node = GetChild(body, GetChildCount(body) - 1);
+  int count = 0;
+  while (GetChildCount(node) > 0) {
+    node = GetChild(node, 0);
+    if (node->type != GUMBO_NODE_ELEMENT)
+      break;
+    ++count;
+  }
+  return count;
+}
+
+TEST_F(GumboParserTest, NoahsArkClauseIgnoresAttributeOrder) {
+  Parse("<p><b a=1 b=2 c=3><b c=3 a=1 b=2><b b=2 c=3 a=1><b c=3 b=2 a=1><p>X");
+  EXPECT_EQ(3, CountReopenedElements(root_));
+}
+
+TEST_F(GumboParserTest, NoahsArkClauseComparesReopenedElements) {
+  Parse("<p><b a=1 b=2><b a=1 b=2><b a=1 b=2><p>X<b b=2 a=1><p>X");
+  EXPECT_EQ(3, CountReopenedElements(root_));
+}
+
+TEST_F(GumboParserTest, NoahsArkClauseKeepsDifferentAttributes) {
+  Parse (
+    "<p><b a=1 b=2><b a=1 b=2><b a=1 b=2>"
+    "<b a=2 b=1><b a=1><b a=1 b><b a=12 b><b a b=12><b a=1 b=2 c><p>X"
+  );
+  EXPECT_EQ(9, CountReopenedElements(root_));
+}
+
 TEST_F(GumboParserTest, AdoptionAgency1) {
   // https://html.spec.whatwg.org/multipage/parsing.html#misnested-tags:-b-i-/b-/i
   Parse("<p>1<b>2<i>3</b>4</i>5</p>");
