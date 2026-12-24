@@ -112,6 +112,27 @@ TEST_F(GumboParserTest, NoTreeDepthLimit) {
   GetAndAssertBody(root_, &body);
 }
 
+TEST_F(GumboParserTest, AttributeLimitCountsAttributesMergedIntoHtml) {
+  options_.max_attributes = 3;
+  Parse("<html a b><html b c>");
+  ASSERT_EQ(GUMBO_STATUS_OK, output_->status);
+  EXPECT_EQ(3, GetAttributeCount(output_->root));
+
+  Parse("<html a b><html b c><html d e>");
+  ASSERT_EQ(GUMBO_STATUS_TOO_MANY_ATTRIBUTES, output_->status);
+  EXPECT_EQ(3, GetAttributeCount(output_->root));
+}
+
+TEST_F(GumboParserTest, AttributeLimitCountsAttributesMergedIntoBody) {
+  options_.max_attributes = 3;
+  Parse("<body a b><body b c><body d e>");
+  ASSERT_EQ(GUMBO_STATUS_TOO_MANY_ATTRIBUTES, output_->status);
+
+  GumboNode* body;
+  GetAndAssertBody(root_, &body);
+  EXPECT_EQ(3, GetAttributeCount(body));
+}
+
 static std::string UnclosedFormattingElements(int elements, int paragraphs, const std::string& text) {
   std::string input("<p>");
   for (int i = 0; i < elements; ++i)
