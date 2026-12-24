@@ -25,6 +25,7 @@
 #include "ascii.h"
 #include "attribute.h"
 #include "error.h"
+#include "hashmap.h"
 #include "nokogiri_gumbo.h"
 #include "insertion_mode.h"
 #include "macros.h"
@@ -312,6 +313,42 @@ static bool all_attributes_match (
     }
   }
   return num_unmatched_attr2_elements == 0;
+}
+
+static int compare_attribute_names(const void* a, const void* b) {
+  const GumboAttribute* attr1 = *(const GumboAttribute* const*) a;
+  const GumboAttribute* attr2 = *(const GumboAttribute* const*) b;
+  return strcmp(attr1->name, attr2->name);
+}
+
+// Hashes the names and values in name order, so that identical attribute
+// vectors, as defined by `all_attributes_match`, have the same hash. The hash is
+// SipHash over all of the attributes, and not a sum of one hash for each, because
+// it is easy to find many sets of attributes that have the same sum.
+static uint64_t hash_attributes(const GumboVector* attributes) {
+  if (attributes->length == 0) {
+    return 0;
+  }
+
+  const size_t size = attributes->length * sizeof(GumboAttribute*);
+  const GumboAttribute** sorted = gumbo_alloc(size);
+  memcpy(sorted, attributes->data, size);
+  qsort(sorted, attributes->length, sizeof(GumboAttribute*), compare_attribute_names);
+
+  GumboStringBuffer buffer;
+  gumbo_string_buffer_init(&buffer);
+  for (unsigned int i = 0; i < attributes->length; ++i) {
+    // Include each terminating NUL, to separate the strings.
+    const GumboStringPiece name = { sorted[i]->name, strlen(sorted[i]->name) + 1 };
+    const GumboStringPiece value = { sorted[i]->value, strlen(sorted[i]->value) + 1 };
+    gumbo_string_buffer_append_string(&name, &buffer);
+    gumbo_string_buffer_append_string(&value, &buffer);
+  }
+  const uint64_t hash = hashmap_sip(buffer.data, buffer.length, 0, 0);
+
+  gumbo_string_buffer_destroy(&buffer);
+  gumbo_free(sorted);
+  return hash;
 }
 
 static void set_frameset_not_ok(GumboParser* parser) {
@@ -1396,6 +1433,7 @@ static int count_formatting_elements_of_tag (
         desired_element->tag,
         desired_element->name
       )
+      && node->v.element.attributes_hash == desired_element->attributes_hash
       && all_attributes_match(&node->v.element.attributes, &desired_element->attributes)
     ) {
       num_identical_elements++;
@@ -1416,6 +1454,8 @@ static void add_formatting_element(GumboParser* parser, const GumboNode* node) {
     gumbo_debug("Adding a scope marker.\n");
   } else {
     gumbo_debug("Adding a formatting element.\n");
+    ((GumboNode*) node)->v.element.attributes_hash =
+      hash_attributes(&node->v.element.attributes);
   }
 
   // Hunt for identical elements.

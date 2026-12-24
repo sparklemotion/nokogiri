@@ -6,6 +6,11 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 
 ## next / unreleased
 
+### Security
+
+* [CRuby] (Medium) `HTML5.parse` and `HTML5.fragment` now compare hashes of the attributes of nested formatting elements, such as `<b>` and `<font>`, before they compare the attributes. Previously 600 kilobytes of nested elements with many similar attributes could take 15 seconds to parse. See [GHSA-r6qf-67hm-64wj](https://github.com/sparklemotion/nokogiri/security/advisories/GHSA-r6qf-67hm-64wj) for more information.
+
+
 ### Dependencies
 
 * [CRuby] Vendored libxml2 is updated to [v2.14.6](https://gitlab.gnome.org/GNOME/libxml2/-/releases/v2.14.6), from v2.13.9. libxml2 v2.14 includes changes to more closely adhere to the HTML5 parser spec. Notably, the content of `iframe` and `noframes` tags is now treated as raw text, where previously it was parsed as PCDATA.
