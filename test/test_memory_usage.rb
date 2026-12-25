@@ -493,9 +493,6 @@ class TestMemoryUsage < Nokogiri::TestCase
       let(:expected) { doc.canonicalize(Nokogiri::XML::XML_C14N_EXCLUSIVE_1_0, prefixes) }
 
       it "canonicalizes with inclusive namespaces when compaction runs while they are copied" do
-        if Gem::Requirement.new("< 3.3.0").satisfied_by?(Gem::Version.new(RUBY_VERSION))
-          skip("GC.verify_compaction_references grows the heap on every call before Ruby 3.3")
-        end
         skip("GC compaction is unavailable") unless GC.respond_to?(:verify_compaction_references)
         skip("GC.stress is too slow under a memory debugger") if Nokogiri::MemoryDebugger.active?
 

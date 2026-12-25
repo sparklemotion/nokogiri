@@ -129,9 +129,9 @@ jobs:
     needs: ["basic"]
     outputs:
       # these are usually the same, but are different once we get to ruby release candidates
-      setup_ruby:     "['3.2', '3.3', '3.4', '4.0']"
-      setup_ruby_win: "['3.2', '3.3', '3.4', '4.0']"
-      image_tag:      "['3.2', '3.3', '3.4', '4.0']"
+      setup_ruby:     "['3.3', '3.4', '4.0']"
+      setup_ruby_win: "['3.3', '3.4', '4.0']"
+      image_tag:      "['3.3', '3.4', '4.0']"
     runs-on: ubuntu-latest
     steps:
       - run: echo "generating rubies ..."

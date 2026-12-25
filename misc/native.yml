@@ -14,9 +14,6 @@ rubies:
   - "4.0"
   - "3.4"
   - "3.3"
-  - "3.2"
 exclude:
-  - platform: aarch64-mingw-ucrt
-    ruby: "3.2"
   - platform: aarch64-mingw-ucrt
     ruby: "3.3"
