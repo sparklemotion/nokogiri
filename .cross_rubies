@@ -25,3 +25,12 @@
 4.0.7:x86_64-darwin
 4.0.7:x86_64-linux-gnu
 4.0.7:x86_64-linux-musl
+4.1.0:aarch64-linux-gnu
+4.1.0:aarch64-linux-musl
+4.1.0:arm-linux-gnu
+4.1.0:arm-linux-musl
+4.1.0:arm64-darwin
+4.1.0:x64-mingw-ucrt
+4.1.0:x86_64-darwin
+4.1.0:x86_64-linux-gnu
+4.1.0:x86_64-linux-musl

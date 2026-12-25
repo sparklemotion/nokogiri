@@ -8,6 +8,7 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 
 ### Ruby
 
+* [CRuby] Introduce native gem support for Ruby 4.1. (#3844) @flavorjones
 * End support for Ruby 3.2, for which [upstream support ended 2026-04-01](https://www.ruby-lang.org/en/downloads/branches/). @flavorjones
 
 
