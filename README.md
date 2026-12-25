@@ -114,7 +114,7 @@ You can help sponsor the maintainers of this software through one of these organ
 
 Requirements:
 
-- Ruby >= 3.2
+- Ruby >= 3.3
 - JRuby >= 10.0
 
 If you are compiling the native extension against a system version of libxml2:

@@ -4,6 +4,13 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 
 ---
 
+## next / unreleased
+
+### Ruby
+
+* End support for Ruby 3.2, for which [upstream support ended 2026-04-01](https://www.ruby-lang.org/en/downloads/branches/). @flavorjones
+
+
 ## v1.19.8 / 2026-12-23
 
 ### Security

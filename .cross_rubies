@@ -1,12 +1,3 @@
-3.2.9:aarch64-linux-gnu
-3.2.9:aarch64-linux-musl
-3.2.9:arm-linux-gnu
-3.2.9:arm-linux-musl
-3.2.9:arm64-darwin
-3.2.9:x64-mingw-ucrt
-3.2.9:x86_64-darwin
-3.2.9:x86_64-linux-gnu
-3.2.9:x86_64-linux-musl
 3.3.10:aarch64-linux-gnu
 3.3.10:aarch64-linux-musl
 3.3.10:arm-linux-gnu
