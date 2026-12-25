@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tag: ["alpine", "mri-3.3", "mri-3.4", "mri-4.0", "ubuntu", "upstream-libxml"]
+        tag: ["alpine", "mri-3.3", "mri-3.4", "mri-4.0", "mri-4.1", "ubuntu", "upstream-libxml"]
     runs-on: ubuntu-latest
     permissions:
       contents: read

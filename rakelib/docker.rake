@@ -9,7 +9,7 @@ module DockerHelper
   IMAGE_NAME = "ghcr.io/sparklemotion/nokogiri-test"
   RUBIES = {
     # engine → array of ruby minor version docker tags
-    mri: ["3.3", "3.4", "4.0"],
+    mri: ["3.3", "3.4", "4.0", "4.1"],
   }
 
   class << self
