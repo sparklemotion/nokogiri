@@ -242,7 +242,9 @@ rule
 
   negation_arg:
     element_name
-  | element_name hcap_1toN
+  | element_name hcap_1toN {
+      result = Node.new(:CONDITIONAL_SELECTOR, [val[0], val[1]])
+    }
   | hcap_1toN
   ;
 
