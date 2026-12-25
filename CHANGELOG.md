@@ -16,6 +16,7 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 ### Improved
 
 * [CRuby] Nokogiri can now be built from source with the packaged libraries on Windows MSVC rubies (`x64-mswin64`), using `cl` and `nmake`. Note that libxml2 is built without iconv on this platform, so parsing and serializing documents in encodings other than UTF-8, UTF-16, US-ASCII, and ISO-8859-X is not supported. @hsbt
+* `DocumentFragment#css` and `#search` run one query for the whole fragment instead of one for each top-level node. Searching a fragment with 50 top-level nodes is about 5 to 8 times faster, and for simple selectors the time no longer grows with the square of the number of top-level nodes. When several selectors are passed as separate arguments, the results are now grouped by selector, as `Node#css` does, instead of by top-level node. (#3773) @aliromman
 
 
 ### Added
