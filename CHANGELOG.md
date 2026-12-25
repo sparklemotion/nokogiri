@@ -11,6 +11,16 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 * End support for Ruby 3.2, for which [upstream support ended 2026-04-01](https://www.ruby-lang.org/en/downloads/branches/). @flavorjones
 
 
+### Supported platforms
+
+* [CRuby] The precompiled `x86_64-linux-gnu`, `aarch64-linux-gnu` and `arm-linux-gnu` gems now require glibc >= 2.34, previously 2.29, because rake-compiler-dock v1.13 builds them on Ubuntu 22.04. On older systems, [install the `ruby` platform gem](https://nokogiri.org/tutorials/installing_nokogiri.html#installing-the-ruby-platform-gem) instead. @flavorjones
+
+
+### Dependencies
+
+* [CRuby] Update to rake-compiler-dock v1.13.0, from v1.11.1, for building precompiled native gems. (#3846) @flavorjones
+
+
 ## v1.19.8 / 2026-12-23
 
 ### Security

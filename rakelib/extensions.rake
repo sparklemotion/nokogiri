@@ -65,9 +65,9 @@ CrossRuby = Struct.new(:version, :platform) do
     case platform
     when "aarch64-linux-gnu", "aarch64-linux-musl" then "elf64-littleaarch64"
     when "arm-linux-gnu", "arm-linux-musl" then "elf32-littlearm"
-    when "arm64-darwin" then "Mach-O arm64"
+    when "arm64-darwin" then "mach-o arm64"
     when "x64-mingw-ucrt" then "pei-x86-64"
-    when "x86_64-darwin" then "Mach-O 64-bit x86-64" # hmm
+    when "x86_64-darwin" then "mach-o 64-bit x86-64" # hmm
     when "x86_64-linux-gnu", "x86_64-linux-musl" then "elf64-x86-64"
     else
       raise "CrossRuby.target_file_format: unmatched platform: #{platform}"
@@ -159,7 +159,7 @@ CrossRuby = Struct.new(:version, :platform) do
     when X86_64_LINUX_MUSL_PLATFORM_REGEX, ARM_LINUX_MUSL_PLATFORM_REGEX, AARCH64_LINUX_MUSL_PLATFORM_REGEX
       {}
     when X86_64_LINUX_GNU_PLATFORM_REGEX, ARM_LINUX_GNU_PLATFORM_REGEX, AARCH64_LINUX_GNU_PLATFORM_REGEX
-      { "GLIBC" => "2.29" }
+      { "GLIBC" => "2.34" }
     else
       raise "CrossRuby.dll_ref_versions: unmatched platform: #{platform}"
     end
