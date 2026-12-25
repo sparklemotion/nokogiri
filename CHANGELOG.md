@@ -11,10 +11,15 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 * End support for Ruby 3.2, for which [upstream support ended 2026-04-01](https://www.ruby-lang.org/en/downloads/branches/). @flavorjones
 
 
+### Supported platforms
+
+* [CRuby] The precompiled `x86_64-linux-gnu`, `aarch64-linux-gnu` and `arm-linux-gnu` gems now require glibc >= 2.34, previously 2.29, because rake-compiler-dock v1.13 builds them on Ubuntu 22.04. On older systems, [install the `ruby` platform gem](https://nokogiri.org/tutorials/installing_nokogiri.html#installing-the-ruby-platform-gem) instead. @flavorjones
+
+
 ### Dependencies
 
 * [CRuby] Vendored libxml2 is updated to [v2.14.6](https://gitlab.gnome.org/GNOME/libxml2/-/releases/v2.14.6), from v2.13.9. libxml2 v2.14 includes changes to more closely adhere to the HTML5 parser spec. Notably, the content of `iframe` and `noframes` tags is now treated as raw text, where previously it was parsed as PCDATA.
-* [CRuby] Update to rake-compiler-dock v1.12.0, from v1.11.1, for building precompiled native gems. (#3620)
+* [CRuby] Update to rake-compiler-dock v1.13.0, from v1.11.1, for building precompiled native gems. (#3620)
 * [CRuby] Upgrade mini_portile2 dependency from `~> 2.8.2` to `~> 2.8.7`. ("ruby" platform gem only.) (#3809) @flavorjones
 
 
