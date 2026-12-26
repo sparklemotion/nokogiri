@@ -9,7 +9,7 @@ module DockerHelper
   IMAGE_NAME = "ghcr.io/sparklemotion/nokogiri-test"
   RUBIES = {
     # engine → array of ruby minor version docker tags
-    mri: ["3.2", "3.3", "3.4", "4.0"],
+    mri: ["3.3", "3.4", "4.0", "4.1"],
   }
 
   class << self
@@ -71,7 +71,7 @@ module DockerHelper
                   submodules: true
               - uses: ruby/setup-ruby@v1
                 with:
-                  ruby-version: "3.4"
+                  ruby-version: "4.0"
                   bundler-cache: true
               - uses: docker/setup-buildx-action@v3
               - uses: docker/login-action@v3
