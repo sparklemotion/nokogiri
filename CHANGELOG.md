@@ -27,6 +27,11 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 * The unused constant `Struct::HTMLElementDescription` is no longer defined. (#3432, #3433) @viralpraxis
 
 
+### Improved
+
+* `NodeSet#css` no longer takes time quadratic in the number of results. Previously it accumulated each node's results with `NodeSet#+`, which copies the accumulated set and compares every node already in it once per node searched. `DocumentFragment#css`, which searches the fragment's children, took the same path. (#3773) @ihamzatarar
+
+
 ### Fixed
 
 * CSS `an+b` arguments now handle `n-b` and `-n-b` without a leading number (`:nth-child(n-1)` matched nothing), and the `odd`/`even` keywords and the `n` are matched case-insensitively (`:nth-child(ODD)` matched nothing, `:nth-child(2N+1)` raised `Racc::ParseError`). (#3780, #3781) @bardrop
