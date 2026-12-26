@@ -501,7 +501,7 @@ Some historical context can be found in [discussion #2992](https://github.com/sp
 
 As a prerequisite please make sure you have `docker` correctly installed, to build native (precompiled) gems.
 
-Run `scripts/build-gems` which will package gems for all supported platforms, and run some basic sanity tests on those packages using `scripts/test-gem-set`, `scripts/test-gem-file-contents`, and `scripts/test-gem-installation`.
+Run `scripts/build-gems` which will package gems for all supported platforms, including one content-addressable gem per platform and Ruby ABI, and run some basic sanity tests on those packages using `scripts/test-gem-set`, `scripts/test-gem-file-contents`, and `scripts/test-gem-installation`.
 
 See [Making a release](#making-a-release) below for the checklist.
 
@@ -552,7 +552,7 @@ A quick checklist for releasing Nokogiri:
   - [ ] run `scripts/build-gems` and make sure it completes and all the tests pass
 - Release
   - [ ] `git push && git push --tags`
-  - [ ] `for g in gems/*.gem ; do gem push $g ; done`
+  - [ ] `for g in gems/*.gem ; do gem push $g ; done` (with RubyGems 4.1 or later, which can push the content-addressable gems)
   - [ ] create a release at https://github.com/sparklemotion/nokogiri/releases and provide sha2 checksums
 - If the release has security fixes ...
   - [ ] publish a GHSA
