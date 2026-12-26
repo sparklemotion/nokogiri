@@ -1,4 +1,4 @@
-FROM ruby:4.1
+FROM ghcr.io/flavorjones/ruby-test:4.1
 
 # include_file debian-prelude.step
 # -*- dockerfile -*-
