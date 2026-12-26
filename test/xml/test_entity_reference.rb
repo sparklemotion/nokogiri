@@ -28,6 +28,56 @@ module Nokogiri
         assert_match(/&#xa;/, doc.to_xml)
       end
 
+      def test_predefined_entity_reference_content_assignment_does_not_crash
+        # https://github.com/sparklemotion/nokogiri/issues/3816
+        #
+        # libxml2 points a predefined entity reference at its static entity
+        # declaration, which has no document. content= must not unlink or pin it.
+        doc = Nokogiri::XML("<root/>")
+
+        ["amp", "lt", "gt", "quot", "apos"].each do |name|
+          entity = Nokogiri::XML::EntityReference.new(doc, name)
+          entity.content = ""
+          entity.native_content = "ignored"
+
+          assert_equal("&#{name};", entity.to_xml)
+        end
+
+        # the static declarations are still intact
+        assert_equal("&", Nokogiri::XML::EntityReference.new(doc, "amp").content)
+        assert_equal("&amp;", Nokogiri::XML::EntityReference.new(doc, "amp").to_xml)
+      end
+
+      def test_predefined_entity_reference_child_does_not_crash
+        # https://github.com/sparklemotion/nokogiri/issues/3816
+        doc = Nokogiri::XML("<root/>")
+        entity = Nokogiri::XML::EntityReference.new(doc, "amp")
+
+        assert_nil(entity.child)
+      end
+
+      def test_predefined_entity_reference_add_child_does_not_mutate_static_declaration
+        # https://github.com/sparklemotion/nokogiri/issues/3816
+        #
+        # The static declaration is shared, so adding a child must not link the
+        # node onto it. Otherwise the node shows up as a child of other
+        # references to the same entity, including references in other documents.
+        doc = Nokogiri::XML("<root/>")
+        entity = Nokogiri::XML::EntityReference.new(doc, "amp")
+        div = Nokogiri::XML::Node.new("div", doc)
+
+        entity.add_child(div)
+        entity.prepend_child(Nokogiri::XML::Node.new("span", doc))
+
+        assert_nil(entity.child)
+        assert_nil(div.parent)
+        assert_equal("&amp;", entity.to_xml)
+        assert_equal("&", entity.content)
+
+        other = Nokogiri::XML::EntityReference.new(Nokogiri::XML("<other/>"), "amp")
+        assert_nil(other.child)
+      end
+
       def test_children_should_always_be_empty
         # https://github.com/sparklemotion/nokogiri/issues/1238
         #

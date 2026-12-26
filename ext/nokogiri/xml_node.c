@@ -14,7 +14,7 @@ _xml_node_mark(void *ptr)
 {
   xmlNodePtr node = ptr;
 
-  if (!DOC_RUBY_OBJECT_TEST(node->doc)) {
+  if (node->doc == NULL || !DOC_RUBY_OBJECT_TEST(node->doc)) {
     return;
   }
 
@@ -227,6 +227,28 @@ reparent_node_with(VALUE pivot_obj, VALUE reparentee_obj, pivot_reparentee_func 
 
   Noko_Node_Get_Struct(reparentee_obj, xmlNode, reparentee);
   Noko_Node_Get_Struct(pivot_obj, xmlNode, pivot);
+
+  /*
+   * libxml2 points a predefined entity reference at its static entity
+   * declaration, which has no document and is shared by every reference to
+   * that entity. Linking a node next to that declaration would mutate the
+   * shared struct and make the added node visible from unrelated references,
+   * including references in other documents (see #3816). Leave the tree
+   * unchanged instead.
+   */
+  if (prf == xmlAddChild) {
+    if (pivot->type == XML_ENTITY_REF_NODE && pivot->children && pivot->children->doc == NULL) {
+      return reparentee_obj;
+    }
+  } else if (prf == xmlAddPrevSibling) {
+    if (pivot->prev && pivot->prev->doc == NULL) {
+      return reparentee_obj;
+    }
+  } else if (prf == xmlAddNextSibling) {
+    if (pivot->doc == NULL) {
+      return reparentee_obj;
+    }
+  }
 
   /*
    * Check if nodes given are appropriate to have a parent-child
@@ -692,6 +714,10 @@ rb_xml_node_child(VALUE self)
   Noko_Node_Get_Struct(self, xmlNode, node);
 
   child = node->children;
+  while (child && child->doc == NULL) {
+    /* skip libxml2's static predefined entity declarations (see #3816) */
+    child = child->next;
+  }
   if (!child) { return Qnil; }
 
   return noko_xml_node_wrap(Qnil, child);
@@ -1022,6 +1048,10 @@ next_sibling(VALUE self)
   Noko_Node_Get_Struct(self, xmlNode, node);
 
   sibling = node->next;
+  while (sibling && sibling->doc == NULL) {
+    /* skip libxml2's static predefined entity declarations (see #3816) */
+    sibling = sibling->next;
+  }
   if (!sibling) { return Qnil; }
 
   return noko_xml_node_wrap(Qnil, sibling) ;
@@ -1040,6 +1070,10 @@ previous_sibling(VALUE self)
   Noko_Node_Get_Struct(self, xmlNode, node);
 
   sibling = node->prev;
+  while (sibling && sibling->doc == NULL) {
+    /* skip libxml2's static predefined entity declarations (see #3816) */
+    sibling = sibling->prev;
+  }
   if (!sibling) { return Qnil; }
 
   return noko_xml_node_wrap(Qnil, sibling);
@@ -1575,8 +1609,15 @@ set_native_content(VALUE self, VALUE content)
   child = node->children;
   while (NULL != child) {
     next = child->next ;
-    xmlUnlinkNode(child) ;
-    noko_xml_document_pin_node(child);
+    /*
+     * libxml2 points an entity reference's children at the entity declaration.
+     * For predefined entities that declaration is a static libxml2 struct with
+     * no document, and it must not be unlinked or pinned (see #3816).
+     */
+    if (child->doc != NULL) {
+      xmlUnlinkNode(child) ;
+      noko_xml_document_pin_node(child);
+    }
     child = next ;
   }
 
@@ -2438,7 +2479,7 @@ noko_xml_node_wrap(VALUE rb_class, xmlNodePtr c_node)
   c_doc = c_node->doc;
 
   // Nodes yielded from XML::Reader don't have a fully-realized Document
-  node_has_a_document = DOC_RUBY_OBJECT_TEST(c_doc);
+  node_has_a_document = c_doc == NULL ? NULL : DOC_RUBY_OBJECT_TEST(c_doc);
 
   if (c_node->_private && node_has_a_document) {
     return (VALUE)c_node->_private;
