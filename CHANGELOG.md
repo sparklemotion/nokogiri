@@ -52,6 +52,54 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 * [CRuby] Update to rake-compiler-dock v1.13.0, from v1.11.1, for building precompiled native gems. (#3846) @flavorjones
 
 
+### Thank you!
+
+The following people and organizations were kind enough to sponsor @flavorjones or the Nokogiri project since the release of v1.17.0:
+
+* via Github sponsors
+    * Better Stack @BetterStackHQ
+    * Typesense @typesense
+    * Gusto @Gusto
+    * YOSHIDA Katsuhiko @kyoshidajp
+    * Harry Lascelles @hlascelles
+    * Graham Watts @GingerGraham
+    * Andrew Nesbitt @andrew
+    * Ellis Kenyő @elken
+    * John Sherwood @ponny
+    * Grant Hutchins @nertzy
+    * Frank Groeneveld @frenkel
+    * HasData @HasData
+    * Evil Martians @evilmartians
+    * Codecov @codecov
+    * Maxime Gauthier @biximilien
+    * Avo @avo-hq
+    * Sirar Salih @sirarsalih
+    * @cbortz
+    * Prowly @prowlycom
+    * Nando Vieira @fnando
+    * Ajaya Agrawalla @ajaya
+    * Brian Walton @bwalton
+    * David Klhufek @phirebase
+    * Hiroshi SHIBATA @hsbt
+    * Sentry @getsentry
+    * renuo @renuo
+* via Thanks.dev
+    * Sentry @getsentry
+    * Codecov @codecov
+    * Keygen @keygen-sh
+    * Square @square
+    * Block @block
+    * Nicco Kunzmann @niccokunzmann
+    * Keith Bauson @kwbauson
+* via Open Collective
+    * Airbnb @airbnb
+    * Velocity Labs @velocity-labs
+    * [Ruby Fund](https://opencollective.com/oc-ruby-fund)
+    * anywherepilot
+
+We'd also like to thank @github who donate a ton of compute time for our CI pipelines!
+
+
 ## v1.19.8 / 2026-12-23
 
 ### Security
