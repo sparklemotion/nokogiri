@@ -95,6 +95,14 @@ A patch release has no breaking changes. See the [Semantic Versioning Policy](RE
 
 Open one backport pull request for each original pull request. Its title is the original title after a prefix that names the release branch, for example `[v1.19.x backport] fix(html5): compile the vendored libgumbo on OpenBSD`.
 
+Before you backport a commit, list the later commits on `main` that changed the same files, and backport any that fix it:
+
+``` sh
+git log <commit>..origin/main -- <files>
+```
+
+When a pull request fixes a change that is not released yet, add its number to that change's CHANGELOG entry, for example `(#1234, #1250)`, so that anyone who backports the change also finds the fix.
+
 
 ## How to set up your local development environment
 
