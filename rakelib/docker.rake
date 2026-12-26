@@ -71,7 +71,7 @@ module DockerHelper
                   submodules: true
               - uses: ruby/setup-ruby@v1
                 with:
-                  ruby-version: "3.4"
+                  ruby-version: "4.0"
                   bundler-cache: true
               - uses: docker/setup-buildx-action@v3
               - uses: docker/login-action@v3
