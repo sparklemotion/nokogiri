@@ -2,5 +2,5 @@
 
 module Nokogiri
   # The version of Nokogiri you are using
-  VERSION = "1.20.0.dev"
+  VERSION = "1.21.0.dev"
 end
