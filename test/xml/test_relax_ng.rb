@@ -107,6 +107,55 @@ module Nokogiri
         assert(@schema.valid?(valid_doc))
         refute(@schema.valid?(invalid_doc))
       end
+
+      def test_new_does_not_hit_the_network
+        skip("MockServer not supported") unless Nokogiri::MockServer.supported?
+
+        refute_network_connection(path: "/external.rng") do |url|
+          ignoring_schema_errors do
+            Nokogiri::XML::RelaxNG.new(schema_referencing(url))
+          end
+        end
+      end
+
+      def test_from_document_does_not_hit_the_network
+        skip("MockServer not supported") unless Nokogiri::MockServer.supported?
+
+        refute_network_connection(path: "/external.rng") do |url|
+          ignoring_schema_errors do
+            Nokogiri::XML::RelaxNG.from_document(Nokogiri::XML::Document.parse(schema_referencing(url)))
+          end
+        end
+      end
+
+      def test_new_hits_the_network_with_nonet_turned_off
+        skip("MockServer not supported") unless Nokogiri::MockServer.supported?
+        skip("libxml2 was built without http support") if Nokogiri.uses_libxml? && !Nokogiri::LIBXML_HTTP_ENABLED
+
+        assert_network_connection(path: "/external.rng") do |url|
+          ignoring_schema_errors do
+            Nokogiri::XML::RelaxNG.new(schema_referencing(url), Nokogiri::XML::ParseOptions.new.nononet)
+          end
+        end
+      end
+
+      private
+
+      def schema_referencing(url)
+        <<~EOSCHEMA
+          <element name="addressBook" xmlns="http://relaxng.org/ns/structure/1.0">
+            <externalRef href="#{url}"/>
+          </element>
+        EOSCHEMA
+      end
+
+      # a blocked external reference makes the schema fail to compile: CRuby raises SyntaxError,
+      # JRuby's RELAX NG implementation raises RuntimeError
+      def ignoring_schema_errors
+        yield
+      rescue Nokogiri::XML::SyntaxError, RuntimeError
+        # these tests assert on the network connection, not on the error
+      end
     end
   end
 end
