@@ -130,7 +130,8 @@ jobs:
     outputs:
       # these are usually the same, but are different once we get to ruby release candidates
       setup_ruby:     "['3.3', '3.4', '4.0', '4.1']"
-      setup_ruby_win: "['3.3', '3.4', '4.0', '4.1']"
+      # "head" is 4.1 until master becomes 4.2; use "4.1" when RubyInstaller releases 4.1.0
+      setup_ruby_win: "['3.3', '3.4', '4.0', 'head']"
       image_tag:      "['3.3', '3.4', '4.0', '4.1']"
     runs-on: ubuntu-latest
     steps:
@@ -785,6 +786,8 @@ jobs:
           - x86_64-linux-musl
         ruby: ${{ fromJSON(needs.ruby_versions.outputs.image_tag) }}
         include:
+          # temporary images, until Docker Hub has both ruby:4.1 and ruby:4.1-alpine
+          - { ruby: "4.1", docker_image: "ghcr.io/flavorjones/ruby-test" }
           # declare docker image for each platform
           - { runner: ubuntu-latest, platform: aarch64-linux-musl, docker_tag: "-alpine", bootstrap: "apk add bash build-base &&" }
           - { runner: ubuntu-latest, platform: arm-linux-musl, docker_tag: "-alpine", bootstrap: "apk add bash build-base &&" }
@@ -812,13 +815,14 @@ jobs:
           platforms: arm
       - env:
           DOCKER_PLATFORM: ${{ matrix.docker_platform }}
+          DOCKER_IMAGE: ${{ matrix.docker_image || 'ruby' }}
           RUBY_VERSION: ${{ matrix.ruby }}
           DOCKER_TAG: ${{ matrix.docker_tag }}
           BOOTSTRAP: ${{ matrix.bootstrap }}
         run: |
           # shellcheck disable=SC2086 # DOCKER_PLATFORM and BOOTSTRAP intentionally word-split (platform flags / optional shell prefix)
           docker run --rm -v "$PWD:/nokogiri" -w /nokogiri \
-            $DOCKER_PLATFORM "ruby:${RUBY_VERSION}${DOCKER_TAG}" \
+            $DOCKER_PLATFORM "${DOCKER_IMAGE}:${RUBY_VERSION}${DOCKER_TAG}" \
             sh -c "
               $BOOTSTRAP
               ./scripts/test-gem-install gems
