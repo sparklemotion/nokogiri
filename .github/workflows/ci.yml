@@ -72,7 +72,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
-      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.352.0
         with:
           ruby-version: "3.3"
           bundler-cache: true
@@ -102,8 +102,7 @@ jobs:
     outputs:
       # these are usually the same, but are different once we get to ruby release candidates
       setup_ruby:     "['3.3', '3.4', '4.0', '4.1']"
-      # "head" is 4.1 until master becomes 4.2; use "4.1" when RubyInstaller releases 4.1.0
-      setup_ruby_win: "['3.3', '3.4', '4.0', 'head']"
+      setup_ruby_win: "['3.3', '3.4', '4.0', '4.1']"
       image_tag:      "['3.3', '3.4', '4.0', '4.1']"
     runs-on: ubuntu-latest
     steps:
@@ -116,7 +115,7 @@ jobs:
       rcd_image_version: ${{steps.rcd_image_version.outputs.rcd_image_version}}
     steps:
       - uses: actions/checkout@v4
-      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.352.0
         with:
           ruby-version: "3.4"
           bundler-cache: true
@@ -280,7 +279,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
-      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.352.0
         with:
           ruby-version: ${{matrix.ruby}}
           bundler-cache: true
@@ -341,7 +340,7 @@ jobs:
           submodules: true
       - uses: ruby/setup-ruby-pkgs@v1
         with:
-          setup-ruby-ref: ruby/setup-ruby/c04864c8440636611d91260c6d4f607989d5d39e
+          setup-ruby-ref: ruby/setup-ruby/34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b
           ruby-version: "${{matrix.ruby}}"
           mingw: "libxml2 libxslt"
           bundler-cache: true
@@ -365,7 +364,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
-      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.352.0
         with:
           ruby-version: ${{matrix.ruby}}
           bundler-cache: true
@@ -393,7 +392,7 @@ jobs:
           submodules: true
       - uses: ruby/setup-ruby-pkgs@v1
         with:
-          setup-ruby-ref: ruby/setup-ruby/c04864c8440636611d91260c6d4f607989d5d39e
+          setup-ruby-ref: ruby/setup-ruby/34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b
           ruby-version: truffleruby
           bundler-cache: true
           bundler: 2.5.10
@@ -517,7 +516,7 @@ jobs:
           submodules: true
       - uses: ruby/setup-ruby-pkgs@v1
         with:
-          setup-ruby-ref: ruby/setup-ruby/c04864c8440636611d91260c6d4f607989d5d39e
+          setup-ruby-ref: ruby/setup-ruby/34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b
           ruby-version: "${{matrix.ruby}}"
           apt-get: "libxml2-dev libxslt1-dev pkg-config"
       - uses: actions/download-artifact@v4
@@ -539,7 +538,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
-      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.352.0
         with:
           ruby-version: "${{matrix.ruby}}"
       - uses: actions/download-artifact@v4
@@ -562,7 +561,7 @@ jobs:
           submodules: true
       - uses: ruby/setup-ruby-pkgs@v1
         with:
-          setup-ruby-ref: ruby/setup-ruby/c04864c8440636611d91260c6d4f607989d5d39e
+          setup-ruby-ref: ruby/setup-ruby/34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b
           ruby-version: "${{matrix.ruby}}"
           mingw: "libxml2 libxslt"
       - uses: actions/download-artifact@v4
@@ -619,7 +618,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
-      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.352.0
         with:
           ruby-version: "${{matrix.ruby}}"
       - uses: actions/download-artifact@v4
@@ -695,7 +694,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
-      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.352.0
         with:
           ruby-version: "${{ matrix.ruby }}"
       - uses: actions/download-artifact@v4
@@ -715,7 +714,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
-      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.352.0
         with:
           ruby-version: "${{matrix.ruby}}"
       - uses: actions/download-artifact@v4
