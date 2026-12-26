@@ -127,6 +127,7 @@ We'd also like to thank @github who donate a ton of compute time for our CI pipe
 * [CRuby] `HTML4::ElementDescription#required_attributes` no longer crashes or returns a truncated list with libxml2 < 2.14, including the vendored libxml2 v2.13.9. Previously it ended the loop over the required attributes when the deprecated attribute list ended, so `meta`, `map`, `param`, `style`, `textarea`, `optgroup` and `bdo`, which have no deprecated attributes, dereferenced a null pointer, and `img` returned only `src`. This has been broken since v1.5.0 (2011). (#3757) @Priyank-gouda678
 * [CRuby] Fix compilation of the vendored libgumbo on OpenBSD, broken since v1.19.5 because OpenBSD defines `__malloc` as a macro. (#3758) @flavorjones
 * [CRuby] `XML::Schema.from_document` no longer frees comment and processing-instruction nodes that Ruby has wrapped. Previously the Ruby objects were left pointing at freed memory. `from_document` now parses a copy of the document whenever Ruby has wrapped any of its nodes. (#3782) @flavorjones
+* [CRuby] gumbo: an attribute with no value no longer leaves `GumboAttribute.value_start` and `value_end` holding uninitialized heap memory, and its `original_value` is now the documented 0-length string rather than a copy of the attribute name's extent. This is a C API path; it is not reachable from Ruby, which reads only the attribute name and value. @Priyank-gouda678
 
 
 ## v1.19.7 / 2026-11-02
