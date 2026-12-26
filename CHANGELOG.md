@@ -6,6 +6,11 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 
 ## next / unreleased
 
+### Security
+
+* [CRuby] (Medium) The HTML5 parser now applies the `max_attributes` limit to attributes merged into the `<html>` or `<body>` element from repeated `<html>` or `<body>` tags, and raises `ArgumentError` when the merged element would exceed it. Previously the limit applied only to each tag, and `HTML5.parse` and `HTML5.fragment` took quadratic time on input where many such tags add new attributes. See [GHSA-9g8g-wqq9-23qg](https://github.com/sparklemotion/nokogiri/security/advisories/GHSA-9g8g-wqq9-23qg) for more information.
+
+
 ### Dependencies
 
 * [CRuby] Vendored libxml2 is updated to [v2.14.6](https://gitlab.gnome.org/GNOME/libxml2/-/releases/v2.14.6), from v2.13.9. libxml2 v2.14 includes changes to more closely adhere to the HTML5 parser spec. Notably, the content of `iframe` and `noframes` tags is now treated as raw text, where previously it was parsed as PCDATA.
