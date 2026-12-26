@@ -24,7 +24,7 @@ inherit_from:
 
 AllCops:
   SuggestExtensions: false
-  TargetRubyVersion: "3.2"
+  TargetRubyVersion: "3.3"
 
 Style/TrailingCommaInArrayLiteral:
   EnforcedStyleForMultiline: consistent_comma

@@ -205,8 +205,7 @@ module Nokogiri
           level
         elsif (level == :compact) && defined?(GC.compact)
           :compact
-        elsif (level == :verify) && defined?(GC.verify_compaction_references) &&
-            Gem::Requirement.new(">= 3.3.0").satisfied_by?(Gem::Version.new(RUBY_VERSION))
+        elsif (level == :verify) && defined?(GC.verify_compaction_references)
           :verify
         else
           :normal
@@ -289,11 +288,7 @@ module Nokogiri
 
     def gc_verify_compaction_references
       # https://alanwu.space/post/check-compaction/
-      if Gem::Requirement.new(">= 3.2.0").satisfied_by?(Gem::Version.new(RUBY_VERSION))
-        GC.verify_compaction_references(expand_heap: true, toward: :empty)
-      else
-        GC.verify_compaction_references(double_heap: true, toward: :empty)
-      end
+      GC.verify_compaction_references(expand_heap: true, toward: :empty)
     end
 
     def stress_memory_while(&block)

@@ -9,7 +9,7 @@ module DockerHelper
   IMAGE_NAME = "ghcr.io/sparklemotion/nokogiri-test"
   RUBIES = {
     # engine → array of ruby minor version docker tags
-    mri: ["3.2", "3.3", "3.4", "4.0"],
+    mri: ["3.3", "3.4", "4.0", "4.1"],
   }
 
   class << self
@@ -76,7 +76,7 @@ module DockerHelper
                   persist-credentials: false
               - uses: ruby/setup-ruby@d45b1a4e94b71acab930e56e79c6aa188764e7f9 # zizmor: ignore[cache-poisoning] -- runs only on schedule/dispatch (no PR trigger); bundler cache is build tooling, branch-isolated # v1.316.0
                 with:
-                  ruby-version: "3.4"
+                  ruby-version: "4.0"
                   bundler-cache: true
               - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
               - uses: docker/login-action@af1e73f918a031802d376d3c8bbc3fe56130a9b0 # v4.4.0
