@@ -127,6 +127,7 @@ We'd also like to thank @github who donate a ton of compute time for our CI pipe
 * [CRuby] `HTML4::ElementDescription#required_attributes` no longer crashes or returns a truncated list with libxml2 < 2.14, including the vendored libxml2 v2.13.9. Previously it ended the loop over the required attributes when the deprecated attribute list ended, so `meta`, `map`, `param`, `style`, `textarea`, `optgroup` and `bdo`, which have no deprecated attributes, dereferenced a null pointer, and `img` returned only `src`. This has been broken since v1.5.0 (2011). (#3757) @Priyank-gouda678
 * [CRuby] Fix compilation of the vendored libgumbo on OpenBSD, broken since v1.19.5 because OpenBSD defines `__malloc` as a macro. (#3758) @flavorjones
 * [CRuby] `XML::Schema.from_document` no longer frees comment and processing-instruction nodes that Ruby has wrapped. Previously the Ruby objects were left pointing at freed memory. `from_document` now parses a copy of the document whenever Ruby has wrapped any of its nodes. (#3782) @flavorjones
+* [CRuby] An XSLT extension function that is passed a node-set, or returns an Array, while the XPath context document has no Ruby object now raises `RuntimeError`. Previously it crashed or raised `NoMethodError`. Such documents include a result tree fragment (for example inside `<xsl:for-each select="exsl:node-set($fragment)/item">`), a document loaded by `document()`, and the copy of the input document that `XSLT::Stylesheet#transform` makes for `xsl:strip-space`. (#3811) @stanhu
 
 
 ## v1.19.7 / 2026-11-02
