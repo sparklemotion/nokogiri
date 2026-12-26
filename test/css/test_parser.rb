@@ -112,4 +112,23 @@ describe Nokogiri::CSS::Parser do
       ast.to_a,
     )
   end
+
+  it "parses compound selectors inside :not()" do
+    ast = parser.parse(":not(div.a)").first
+    assert_equal(
+      [
+        :CONDITIONAL_SELECTOR,
+        [:ELEMENT_NAME, ["*"]],
+        [
+          :NOT,
+          [
+            :CONDITIONAL_SELECTOR,
+            [:ELEMENT_NAME, ["div"]],
+            [:CLASS_CONDITION, ["a"]],
+          ],
+        ],
+      ],
+      ast.to_a,
+    )
+  end
 end
