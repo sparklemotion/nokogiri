@@ -246,7 +246,7 @@ racc_reduce_table = [
   1, 56, :_reduce_75,
   3, 55, :_reduce_76,
   1, 57, :_reduce_none,
-  2, 57, :_reduce_none,
+  2, 57, :_reduce_78,
   1, 57, :_reduce_none,
   1, 36, :_reduce_none,
   0, 36, :_reduce_none ]
@@ -776,7 +776,11 @@ end
 
 # reduce 77 omitted
 
-# reduce 78 omitted
+def _reduce_78(val, _values, result)
+      result = Node.new(:CONDITIONAL_SELECTOR, [val[0], val[1]])
+
+    result
+end
 
 # reduce 79 omitted
 

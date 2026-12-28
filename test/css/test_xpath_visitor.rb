@@ -222,6 +222,17 @@ describe Nokogiri::CSS::XPathVisitor do
           Nokogiri::CSS.xpath_for("a[hoge|class='bar']", ns: ns, cache: false),
         )
       end
+
+      it "applies namespaces to compound selectors inside :not()" do
+        assert_equal(
+          ["//*[not(self::xmlns:a[@class='bar'])]"],
+          Nokogiri::CSS.xpath_for(":not(a[class='bar'])", ns: ns, cache: false),
+        )
+        assert_equal(
+          ["//*[not(self::a[@class='bar'])]"],
+          Nokogiri::CSS.xpath_for(":not(|a[class='bar'])", ns: ns, cache: false),
+        )
+      end
     end
 
     describe "attribute" do
@@ -550,6 +561,42 @@ describe Nokogiri::CSS::XPathVisitor do
 
     it ":not()" do
       assert_xpath("//ol/*[not(self::li)]", "ol > *:not(li)")
+      assert_xpath(
+        "//ol/*[not(self::li[contains(concat(' ',normalize-space(@class),' '),' a ')])]",
+        "ol > *:not(li.a)",
+      )
+      assert_xpath(
+        "//*[not(self::div[@id='bar'])]",
+        ":not(div#bar)",
+      )
+      assert_xpath(
+        "//*[not(self::input[@type='hidden'])]",
+        ":not(input[type='hidden'])",
+      )
+      assert_xpath(
+        "//*[not(self::div[contains(concat(' ',normalize-space(@class),' '),' a ') and contains(concat(' ',normalize-space(@class),' '),' b ')])]",
+        ":not(div.a.b)",
+      )
+      assert_xpath(
+        "//*[not(self::li[count(preceding-sibling::*)=0])]",
+        ":not(li:first-child)",
+      )
+      assert_xpath(
+        "//*[not(self::div[not(contains(concat(' ',normalize-space(@class),' '),' a '))])]",
+        ":not(div:not(.a))",
+      )
+      assert_xpath(
+        "//*[not(self::*[contains(concat(' ',normalize-space(@class),' '),' a ')])]",
+        ":not(*.a)",
+      )
+      assert_xpath(
+        "//*[not(self::ns:div[contains(concat(' ',normalize-space(@class),' '),' a ')])]",
+        ":not(ns|div.a)",
+      )
+      assert_xpath(
+        "//*[not(self::div[contains(concat(' ',normalize-space(@class),' '),' a ')])]",
+        ":not(|div.a)",
+      )
       assert_xpath(
         "//*[@id='p' and not(contains(concat(' ',normalize-space(@class),' '),' a '))]",
         "#p:not(.a)",
@@ -995,6 +1042,21 @@ describe Nokogiri::CSS::XPathVisitor do
         assert_xpath("//*[nokogiri-builtin:local-name-is('a!b')]", 'a\!b')
         assert_xpath(%q{//*[nokogiri-builtin:local-name-is("a'b")]}, %q{a\'b})
       end
+
+      it "handles compound selectors inside :not()" do
+        if Nokogiri.libxml2_patches.include?("0009-allow-wildcard-namespaces.patch")
+          assert_xpath("//*[not(self::*:div[nokogiri-builtin:css-class(@class,'a')])]", ":not(div.a)")
+        else
+          assert_xpath(
+            "//*[not(self::*[nokogiri-builtin:local-name-is('div')][nokogiri-builtin:css-class(@class,'a')])]",
+            ":not(div.a)",
+          )
+        end
+        assert_xpath(
+          "//*[not(self::*[nokogiri-builtin:local-name-is('a!b')][nokogiri-builtin:css-class(@class,'c')])]",
+          ':not(a\!b.c)',
+        )
+      end
     end
 
     describe "builtins:never" do
@@ -1011,6 +1073,13 @@ describe Nokogiri::CSS::XPathVisitor do
         assert_xpath("//*[local-name()='a-b']", 'a\-b')
         assert_xpath("//*[local-name()='a!b']", 'a\!b')
         assert_xpath(%q{//*[local-name()="a'b"]}, %q{a\'b})
+      end
+
+      it "handles compound selectors inside :not()" do
+        assert_xpath(
+          "//*[not(self::*[local-name()='div'][contains(concat(' ',normalize-space(@class),' '),' a ')])]",
+          ":not(div.a)",
+        )
       end
     end
 

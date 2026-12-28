@@ -536,6 +536,46 @@ describe Nokogiri::CSS do
           result = doc.css("div text()")
           assert_equal(["first", "child", "second", "third", "fourth"], result.map(&:to_s))
         end
+
+        it "selects with compound selectors inside :not()" do
+          doc = subject_class.parse(<<~HTML)
+            <html><body>
+              <div id="box">
+                <span id="s1" class="a" lang="en-US"><b>s1</b></span>
+                <span id="s2" class="b" lang="fr">s2</span>
+                <span id="s3" class="a b" lang="en">s3</span>
+                <p id="p1" class="a" data-kind="note" lang="en-GB">p1</p>
+                <p id="p2" class="b" data-kind="other" lang="de">p2</p>
+              </div>
+            </body></html>
+          HTML
+
+          assert_equal(["s2", "p1", "p2"], doc.css("#box > :not(span.a)").map { |n| n["id"] })
+          assert_equal(["s1", "s3", "p1", "p2"], doc.css("#box > :not(span#s2)").map { |n| n["id"] })
+          assert_equal(["s1", "s2", "s3", "p2"], doc.css("#box > :not(p[data-kind='note'])").map { |n| n["id"] })
+          assert_equal(["s2", "p1", "p2"], doc.css("#box > :not(span[lang|='en'])").map { |n| n["id"] })
+          assert_equal(["s1", "s2", "p1", "p2"], doc.css("#box > :not(span.a.b)").map { |n| n["id"] })
+          assert_equal(["s2", "s3", "p1", "p2"], doc.css("#box > :not(span:first-child)").map { |n| n["id"] })
+          assert_equal(["s2", "s3", "p1", "p2"], doc.css("#box > :not(span:has(b))").map { |n| n["id"] })
+          assert_equal(["s1", "s3", "p1", "p2"], doc.css("#box > :not(span:not(.a))").map { |n| n["id"] })
+          assert_equal(["s2", "p1"], doc.css("#box > :not(span.a):not(p.b)").map { |n| n["id"] })
+          assert_equal(["s2", "p2"], doc.css("#box > :not(*.a)").map { |n| n["id"] })
+          assert_equal(["s2"], doc.css("#box > span:not(span.a)").map { |n| n["id"] })
+        end
+
+        it "selects foreign elements with compound selectors inside :not()" do
+          doc = subject_class.parse(<<~HTML)
+            <html><body>
+              <svg>
+                <rect id="r1" class="a"></rect>
+                <rect id="r2" class="b"></rect>
+                <circle id="c1" class="a"></circle>
+              </svg>
+            </body></html>
+          HTML
+
+          assert_equal(["r2", "c1"], doc.css("svg > :not(rect.a)").map { |n| n["id"] })
+        end
       end
     end
   end

@@ -163,7 +163,7 @@ module Nokogiri
 
       def visit_not(node)
         child = node.value.first
-        if :ELEMENT_NAME == child.type
+        if :ELEMENT_NAME == child.type || :CONDITIONAL_SELECTOR == child.type
           "not(self::#{child.accept(self)})"
         else
           "not(#{child.accept(self)})"
