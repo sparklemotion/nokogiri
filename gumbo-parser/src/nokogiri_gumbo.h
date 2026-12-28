@@ -31,6 +31,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -650,6 +651,12 @@ typedef struct {
    * tag in the order that they were parsed. Pointers are owned.
    */
   GumboVector /* GumboAttribute* */ attributes;
+
+  /**
+   * A hash of the attributes that does not depend on their order. The
+   * parser sets it only on formatting elements, such as `<b>`.
+   */
+  uint64_t attributes_hash;
 } GumboElement;
 
 /**
