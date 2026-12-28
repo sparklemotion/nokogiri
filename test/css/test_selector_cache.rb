@@ -94,4 +94,55 @@ describe Nokogiri::CSS::SelectorCache do
     )
     assert_equal(5, cache.length)
   end
+
+  it "evicts the oldest entry when exceeding MAX_SIZE" do
+    Nokogiri::CSS::SelectorCache.clear_cache
+    cache = Nokogiri::CSS::SelectorCache.instance_variable_get(:@cache)
+    max_size = Nokogiri::CSS::SelectorCache::MAX_SIZE
+
+    max_size.times { |i| Nokogiri::CSS.xpath_for("div#id-#{i}") }
+    assert_equal(max_size, cache.length)
+
+    first_key = cache.keys.first
+    second_key = cache.keys[1]
+
+    # Updating an existing key at capacity does not evict other entries
+    Nokogiri::CSS::SelectorCache[first_key] = ["//div[@id='id-0']"]
+    assert_equal(max_size, cache.length)
+    assert(cache.key?(first_key))
+
+    # Inserting a new key at capacity evicts the oldest entry
+    Nokogiri::CSS.xpath_for("div#id-#{max_size}")
+    assert_equal(max_size, cache.length)
+    refute(cache.key?(first_key))
+    assert(cache.key?(second_key))
+  end
+
+  it "remains bounded when callers mutate cached selector strings or namespace hashes" do
+    Nokogiri::CSS::SelectorCache.clear_cache
+    cache = Nokogiri::CSS::SelectorCache.instance_variable_get(:@cache)
+    max_size = Nokogiri::CSS::SelectorCache::MAX_SIZE
+
+    (max_size + 32).times do |i|
+      sel = "div#mut-#{i}"
+      ns = { +"ex" => "http://example.com/#{i}" }
+      Nokogiri::CSS.xpath_for(sel, ns: ns)
+      sel << "-changed"
+      ns["ex"] << "-changed"
+      ns["extra"] = "http://extra.example.com/#{i}"
+    end
+
+    assert_equal(max_size, cache.length)
+  end
+
+  it "preserves compare_by_identity semantics for namespace hashes" do
+    Nokogiri::CSS::SelectorCache.clear_cache
+
+    doc = Nokogiri::XML('<root xmlns="http://example.com/"><item/></root>')
+    identity_ns = {}.compare_by_identity
+    identity_ns[+"xmlns"] = "http://example.com/"
+
+    assert_empty(doc.css("item", identity_ns))
+    assert_equal(1, doc.css("item", { "xmlns" => "http://example.com/" }).length)
+  end
 end
