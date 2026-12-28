@@ -47,13 +47,20 @@ _noko_xml_reader_unwrap(VALUE rb_reader)
 }
 
 static VALUE
-_noko_xml_reader_wrap(VALUE klass, xmlTextReaderPtr c_reader, VALUE rb_source)
+_noko_xml_reader_wrap(VALUE klass, xmlTextReaderPtr c_reader, VALUE rb_source, int c_parse_options)
 {
   nokogiriXmlReaderTuple *tuple;
   VALUE rb_reader = TypedData_Make_Struct(klass, nokogiriXmlReaderTuple, &xml_text_reader_type, tuple);
 
   tuple->reader = c_reader;
   RB_OBJ_WRITE(rb_reader, &tuple->rb_source, rb_source);
+
+  /* libxml2 < 2.15.4 does not pass NONET to the loader for parse="text" XIncludes. */
+#ifdef HAVE_XMLSCHEMASETRESOURCELOADER
+  if (c_parse_options & XML_PARSE_NONET) {
+    xmlTextReaderSetResourceLoader(c_reader, noko_xml_schema__nonet_resource_loader, NULL);
+  }
+#endif
 
   return rb_reader;
 }
@@ -726,7 +733,7 @@ from_memory(int argc, VALUE *argv, VALUE klass)
     rb_raise(rb_eRuntimeError, "couldn't create a parser");
   }
 
-  rb_reader = _noko_xml_reader_wrap(klass, c_reader, rb_frozen_buffer);
+  rb_reader = _noko_xml_reader_wrap(klass, c_reader, rb_frozen_buffer, c_options);
   args[0] = rb_buffer;
   args[1] = rb_url;
   args[2] = encoding;
@@ -781,7 +788,7 @@ from_io(int argc, VALUE *argv, VALUE klass)
     rb_raise(rb_eRuntimeError, "couldn't create a parser");
   }
 
-  rb_reader = _noko_xml_reader_wrap(klass, c_reader, rb_io);
+  rb_reader = _noko_xml_reader_wrap(klass, c_reader, rb_io, c_options);
   args[0] = rb_io;
   args[1] = rb_url;
   args[2] = encoding;

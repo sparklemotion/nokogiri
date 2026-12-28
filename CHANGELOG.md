@@ -6,6 +6,11 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 
 ## next / unreleased
 
+### Security
+
+* [CRuby] (Medium) `XML::Reader` with the `XINCLUDE` option now honors `NONET` for `parse="text"` includes when Nokogiri is compiled against libxml2 v2.14 or later, as the precompiled native gems are. With an older libxml2, `XML::Reader` still fetches the URL. Previously, with libxml2 < 2.15, Nokogiri fetched the referenced URL even when `NONET` was set, and returned the response as a text node, potentially enabling SSRF. `XML::Reader` does not set `XINCLUDE` or `NONET` by default. See [GHSA-4cjw-xhmw-pm2f](https://github.com/sparklemotion/nokogiri/security/advisories/GHSA-4cjw-xhmw-pm2f) for more information.
+
+
 ### Dependencies
 
 * [CRuby] Vendored libxml2 is updated to [v2.14.6](https://gitlab.gnome.org/GNOME/libxml2/-/releases/v2.14.6), from v2.13.9. libxml2 v2.14 includes changes to more closely adhere to the HTML5 parser spec. Notably, the content of `iframe` and `noframes` tags is now treated as raw text, where previously it was parsed as PCDATA.
