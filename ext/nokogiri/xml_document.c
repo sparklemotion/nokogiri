@@ -788,6 +788,10 @@ noko_xml_document_pin_node(xmlNodePtr node)
   nokogiriTuplePtr tuple;
 
   doc = node->doc;
+  if (doc == NULL) {
+    /* e.g. libxml2's static predefined entity declarations (see #3816) */
+    return;
+  }
   tuple = (nokogiriTuplePtr)doc->_private;
   st_insert(tuple->unlinkedNodes, (st_data_t)node, (st_data_t)node);
 }
