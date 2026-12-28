@@ -41,6 +41,7 @@ class TestHtml5Attributes < Nokogiri::TestCase
     html << ">"
     span = Nokogiri::HTML5::DocumentFragment.parse(html, max_attributes: 1000).at_css("span")
 
-    assert_equal(100, span.attributes.length, "duplicate attribute should be silently ignored")
+    assert_equal(100, span.attributes.length, "each attribute name should be present")
+    assert_equal(100, span.attribute_nodes.length, "duplicate attribute should be silently ignored")
   end
 end if Nokogiri.uses_gumbo?
