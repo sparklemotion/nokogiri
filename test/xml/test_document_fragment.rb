@@ -211,6 +211,40 @@ module Nokogiri
           assert_equal(3, fragment.search(".//div", "p.blah").length)
         end
 
+        def test_fragment_css_matches_top_level_and_nested_nodes_in_document_order
+          fragment = Nokogiri::XML.fragment(<<~XML)
+            <p id="1"><b><p id="2"/></b></p>text<div><p id="3"/><p id="4"/></div><p id="5"/>
+          XML
+
+          {
+            "p" => ["1", "2", "3", "4", "5"],
+            "p[id]" => ["1", "2", "3", "4", "5"],
+            "div, p" => ["1", "2", nil, "3", "4", "5"],
+            "div > p" => ["3", "4"],
+            "p + p" => ["4"],
+            "div + p" => ["5"],
+          }.each do |selector, expected|
+            assert_equal(expected, fragment.css(selector).map { |n| n["id"] }, selector)
+            assert_equal(expected, fragment.search(selector).map { |n| n["id"] }, selector)
+          end
+        end
+
+        def test_fragment_css_positional_selectors_match_each_top_level_node
+          fragment = Nokogiri::XML.fragment('<p id="1"/><p id="2"/><div><p id="3"/><p id="4"/></div>')
+
+          assert_equal(["1", "2", "3"], fragment.css("p:first-of-type").map { |n| n["id"] })
+          assert_equal(["1", "2", "4"], fragment.css("p:last-of-type").map { |n| n["id"] })
+          assert_equal(["4"], fragment.css("p:nth-of-type(2)").map { |n| n["id"] })
+        end
+
+        def test_fragment_css_leading_combinator_is_relative_to_each_top_level_node
+          fragment = Nokogiri::XML.fragment('<p id="1"><p id="2"><p id="3"/></p></p><p id="4"/><b id="5"/>')
+
+          assert_equal(["2"], fragment.css("> p").map { |n| n["id"] })
+          assert_equal(["2", "5"], fragment.css("> p, b").map { |n| n["id"] })
+          assert_equal(["4"], fragment.css("+ p").map { |n| n["id"] })
+        end
+
         def test_fragment_without_a_namespace_does_not_get_a_namespace
           doc = Nokogiri::XML(<<~EOX)
             <root xmlns="http://tenderlovemaking.com/" xmlns:foo="http://flavorjon.es/" xmlns:bar="http://google.com/">

@@ -6,6 +6,10 @@ module Nokogiri
     # DocumentFragment represents a fragment of an \XML document. It provides the same functionality
     # exposed by XML::Node and can be used to contain one or more \XML subtrees.
     class DocumentFragment < Nokogiri::XML::Node
+      # Search below the fragment, and then the top-level nodes one by one, so that a positional
+      # selector like "p:first-of-type" still matches every top-level +p+.
+      IMPLIED_XPATH_CONTEXTS = [".//", "node()/self::"].freeze # :nodoc:
+
       # The options used to parse the document fragment. Returns the value of any options that were
       # passed into the constructor as a parameter or set in a config block, else the default
       # options for the specific subclass.
@@ -175,34 +179,7 @@ module Nokogiri
       #
       # For more information see Nokogiri::XML::Searchable#css
       def css(*args)
-        if children.any?
-          children.css(*args) # 'children' is a smell here
-        else
-          NodeSet.new(document)
-        end
-      end
-
-      #
-      #  NOTE that we don't delegate #xpath to children ... another smell.
-      #  def xpath ; end
-      #
-
-      ###
-      # call-seq: search *paths, [namespace-bindings, xpath-variable-bindings, custom-handler-class]
-      #
-      # Search this fragment for +paths+. +paths+ must be one or more XPath or CSS queries.
-      #
-      # For more information see Nokogiri::XML::Searchable#search
-      def search(*rules)
-        rules, handler, ns, binds = extract_params(rules)
-
-        rules.inject(NodeSet.new(document)) do |set, rule|
-          set + if Searchable::LOOKS_LIKE_XPATH.match?(rule)
-            xpath(*[rule, ns, handler, binds].compact)
-          else
-            children.css(*[rule, ns, handler].compact) # 'children' is a smell here
-          end
-        end
+        child ? super : NodeSet.new(document)
       end
 
       alias_method :serialize, :to_s
@@ -267,6 +244,11 @@ module Nokogiri
       end
 
       private
+
+      # A selector that starts with a combinator, like "> p", is relative to each top-level node.
+      def xpaths_from_css_rule(rule, ns) # :nodoc:
+        super.map { |xpath| xpath.sub(%r{\A\./(?!/)}, "node()/") }
+      end
 
       # fix for issue 770
       def namespace_declarations(ctx)
