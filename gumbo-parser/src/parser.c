@@ -2003,6 +2003,7 @@ static void maybe_implicitly_close_list_tag (
 }
 
 static void merge_attributes (
+  GumboParser* parser,
   GumboToken* token,
   GumboNode* node
 ) {
@@ -2010,10 +2011,16 @@ static void merge_attributes (
   assert(node->type == GUMBO_NODE_ELEMENT);
   const GumboVector* token_attr = &token->v.start_tag.attributes;
   GumboVector* node_attr = &node->v.element.attributes;
+  const int max_attributes = parser->_options->max_attributes;
 
   for (unsigned int i = 0; i < token_attr->length; ++i) {
     GumboAttribute* attr = token_attr->data[i];
     if (!gumbo_get_attribute(node_attr, attr->name)) {
+      if (unlikely(max_attributes >= 0 && node_attr->length >= (unsigned int) max_attributes)) {
+        parser->_output->status = GUMBO_STATUS_TOO_MANY_ATTRIBUTES;
+        gumbo_debug("Attributes limit exceeded.\n");
+        break;
+      }
       // Ownership of the attribute is transferred by this gumbo_vector_add,
       // so it has to be nulled out of the original token so it doesn't get
       // double-deleted.
@@ -2915,7 +2922,7 @@ static void handle_in_body(GumboParser* parser, GumboToken* token) {
     }
     assert(parser->_output->root != NULL);
     assert(parser->_output->root->type == GUMBO_NODE_ELEMENT);
-    merge_attributes(token, parser->_output->root);
+    merge_attributes(parser, token, parser->_output->root);
     return;
   }
   if (
@@ -2939,7 +2946,7 @@ static void handle_in_body(GumboParser* parser, GumboToken* token) {
       ignore_token(parser);
     } else {
       set_frameset_not_ok(parser);
-      merge_attributes(token, state->_open_elements.data[1]);
+      merge_attributes(parser, token, state->_open_elements.data[1]);
     }
     return;
   }
