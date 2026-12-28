@@ -61,6 +61,7 @@ _noko_xml_relax_ng_parse_schema(
   VALUE rb_schema;
   xmlRelaxNGPtr c_schema;
   libxmlStructuredErrorHandlerState handler_state;
+  xmlExternalEntityLoader saved_loader = 0;
 
   if (NIL_P(rb_parse_options)) {
     rb_parse_options = rb_const_get_at(
@@ -68,6 +69,7 @@ _noko_xml_relax_ng_parse_schema(
                          rb_intern("DEFAULT_SCHEMA")
                        );
   }
+  int c_parse_options = (int)NUM2INT(rb_funcall(rb_parse_options, rb_intern("to_i"), 0));
 
   rb_errors = rb_ary_new();
 
@@ -78,7 +80,18 @@ _noko_xml_relax_ng_parse_schema(
     (void *)rb_errors
   );
 
+  /* libxml2 parses <include> and <externalRef> hrefs with a fresh parser context that does not
+   * carry our parse options, so NONET has to be enforced through the entity loader. */
+  if (c_parse_options & XML_PARSE_NONET) {
+    saved_loader = xmlGetExternalEntityLoader();
+    xmlSetExternalEntityLoader(xmlNoNetExternalEntityLoader);
+  }
+
   c_schema = xmlRelaxNGParse(c_parser_context);
+
+  if (saved_loader) {
+    xmlSetExternalEntityLoader(saved_loader);
+  }
 
   xmlRelaxNGFreeParserCtxt(c_parser_context);
   noko__structured_error_func_restore(&handler_state);
@@ -110,12 +123,9 @@ _noko_xml_relax_ng_parse_schema(
  * [Parameters]
  * - +document+ (XML::Document) A document containing the RELAX NG schema definition
  * - +parse_options+ (Nokogiri::XML::ParseOptions)
- *   Defaults to ParseOptions::DEFAULT_SCHEMA ⚠️️ Unused
+ *   Defaults to ParseOptions::DEFAULT_SCHEMA
  *
  * [Returns] Nokogiri::XML::RelaxNG
- *
- * ⚠️️ +parse_options+ is currently unused by this method and is present only as a placeholder for
- * future functionality.
  */
 static VALUE
 noko_xml_relax_ng_s_from_document(int argc, VALUE *argv, VALUE rb_class)

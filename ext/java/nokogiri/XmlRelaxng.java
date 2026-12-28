@@ -1,5 +1,7 @@
 package nokogiri;
 
+import static nokogiri.internals.NokogiriHelpers.effectiveResourceIsLocal;
+
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -13,17 +15,23 @@ import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 import javax.xml.transform.stream.StreamSource;
 
+import nokogiri.internals.ParserContext;
+
 import org.iso_relax.verifier.Schema;
 import org.iso_relax.verifier.Verifier;
 import org.iso_relax.verifier.VerifierConfigurationException;
 import org.iso_relax.verifier.VerifierFactory;
 import org.jruby.Ruby;
 import org.jruby.RubyClass;
+import org.jruby.RubyFixnum;
 import org.jruby.anno.JRubyClass;
+import org.jruby.runtime.Helpers;
 import org.jruby.runtime.ThreadContext;
 import org.jruby.runtime.builtin.IRubyObject;
 import org.w3c.dom.Document;
+import org.xml.sax.EntityResolver;
 import org.xml.sax.ErrorHandler;
+import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
 /**
@@ -64,8 +72,12 @@ public class XmlRelaxng extends XmlSchema
     xmlRelaxng.setInstanceVariable("@errors", runtime.newEmptyArray());
     xmlRelaxng.setInstanceVariable("@parse_options", parseOptions);
 
+    // TODO: switch to common undeprecated API when 9.4 adds 10 methods
+    long intParseOptions = RubyFixnum.fix2long(Helpers.invoke(context, parseOptions, "to_i"));
+    boolean noNet = new ParserContext.Options(intParseOptions).noNet;
+
     try {
-      Schema schema = xmlRelaxng.getSchema(source, context);
+      Schema schema = xmlRelaxng.getSchema(source, context, noNet);
       xmlRelaxng.setVerifier(schema.newVerifier());
       return xmlRelaxng;
     } catch (VerifierConfigurationException ex) {
@@ -74,10 +86,15 @@ public class XmlRelaxng extends XmlSchema
   }
 
   private Schema
-  getSchema(Source source, ThreadContext context)
+  getSchema(Source source, ThreadContext context, boolean noNet)
   {
     InputStream is;
     VerifierFactory factory = new com.thaiopensource.relaxng.jarv.VerifierFactoryImpl();
+    if (noNet) {
+      // Jing resolves <include> and <externalRef> hrefs through the factory's entity resolver,
+      // so that is where NONET has to be enforced.
+      factory.setEntityResolver(new NoNetEntityResolver());
+    }
     if (source instanceof StreamSource) {
       StreamSource ss = (StreamSource)source;
       is = ss.getInputStream();
@@ -116,5 +133,23 @@ public class XmlRelaxng extends XmlSchema
   validate(Document document) throws SAXException, IOException
   {
     verifier.verify(document);
+  }
+
+  // Blocks an external reference to a network resource by resolving it to an empty document,
+  // which makes the schema fail to compile.
+  private static class NoNetEntityResolver implements EntityResolver
+  {
+    @Override
+    public InputSource
+    resolveEntity(String publicId, String systemId)
+    {
+      if (effectiveResourceIsLocal(systemId, null)) { return null; }
+
+      InputSource source = new InputSource();
+      source.setPublicId(publicId);
+      source.setSystemId(systemId);
+      source.setByteStream(new ByteArrayInputStream(new byte[0]));
+      return source;
+    }
   }
 }

@@ -15,10 +15,13 @@ module Nokogiri
 
     # Nokogiri::XML::RelaxNG is used for validating \XML against a RELAX NG schema definition.
     #
-    # 🛡️️ <b>Do not use this class for untrusted schema documents.</b> RELAX NG input is always
-    # treated as *trusted*, meaning that the underlying parsing libraries <b>will access network
-    # resources</b>. This is counter to Nokogiri's "untrusted by default" security policy, but is an
-    # unfortunate limitation of the underlying libraries.
+    # ⚠️️ Since v1.20.0, RelaxNG treats inputs as *untrusted* by default, and so external
+    # references are not resolved from the network (+http://+ or +ftp://+). When parsing a trusted
+    # schema, the caller may turn off the +NONET+ option via the ParseOptions to (re-)enable
+    # external reference resolution over a network connection.
+    #
+    # 🛡️️ Before v1.20.0, RELAX NG input was always treated as "trusted", which was counter to
+    # Nokogiri's "untrusted by default" security policy.
     #
     # *Example:* Determine whether an \XML document is valid.
     #
@@ -49,12 +52,9 @@ module Nokogiri
       # [Parameters]
       # - +input+ (String | IO) RELAX NG schema definition
       # - +options:+ (Nokogiri::XML::ParseOptions)
-      #   Defaults to Nokogiri::XML::ParseOptions::DEFAULT_SCHEMA ⚠️️️ Unused
+      #   Defaults to Nokogiri::XML::ParseOptions::DEFAULT_SCHEMA
       #
       # [Returns] Nokogiri::XML::RelaxNG
-      #
-      # ⚠️️️ +parse_options+ is currently unused by this method and is present only as a placeholder for
-      # future functionality.
       #
       # Also see convenience method Nokogiri::XML::RelaxNG()
       def self.new(input, parse_options_ = ParseOptions::DEFAULT_SCHEMA, options: parse_options_)
