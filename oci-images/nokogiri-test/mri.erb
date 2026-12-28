@@ -1,5 +1,4 @@
-<%# temporary image, until Docker Hub has ruby:4.1 -%>
-FROM <%= version == "4.1" ? "ghcr.io/flavorjones/ruby-test" : "ruby" %>:<%= version %>
+FROM ruby:<%= version %>
 
 <%= include_file "debian-prelude.step" %>
 
