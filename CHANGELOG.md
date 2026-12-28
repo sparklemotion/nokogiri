@@ -14,6 +14,7 @@ Nokogiri follows [Semantic Versioning](https://semver.org/), please see the [REA
 
 ### Improved
 
+* [CRuby] Each precompiled native gem is now also published as one content-addressable gem per Ruby ABI. Each of these contains only the extension for one Ruby version, so it is smaller to download and install. RubyGems 4.1 and later pick these gems, and older clients keep using the multi-ABI native gems. See [Content-addressable gems](https://blog.rubygems.org/2026/11/23/content-addressable-gems.html) for details. @stanhu
 * [CRuby] Nokogiri can now be built from source with the packaged libraries on Windows MSVC rubies (`x64-mswin64`), using `cl` and `nmake`. Note that libxml2 is built without iconv on this platform, so parsing and serializing documents in encodings other than UTF-8, UTF-16, US-ASCII, and ISO-8859-X is not supported. @hsbt
 
 

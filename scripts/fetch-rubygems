@@ -1,0 +1,26 @@
+#! /usr/bin/env bash
+#
+#  Unpack a RubyGems release into /tmp and print its lib directory, for use in RUBYLIB.
+#
+#  RubyGems 4.1 is the first version that can build content-addressable gems, but the
+#  rake-compiler-dock images ship an older one. Their Ruby install is not always writable by the
+#  build user, so we load the newer RubyGems through RUBYLIB instead of running
+#  `gem update --system`.
+#
+#  usage: export RUBYLIB=$(./scripts/fetch-rubygems)
+#
+set -o errexit
+set -o nounset
+set -o pipefail
+
+version=${1:-4.1.2}
+dir=/tmp/rubygems-update-${version}
+
+if [[ ! -d ${dir} ]] ; then
+  pushd /tmp > /dev/null
+  gem fetch rubygems-update --version "${version}" >&2
+  gem unpack "rubygems-update-${version}.gem" >&2
+  popd > /dev/null
+fi
+
+echo "${dir}/lib"
