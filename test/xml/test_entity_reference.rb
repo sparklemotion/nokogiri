@@ -28,6 +28,36 @@ module Nokogiri
         assert_match(/&#xa;/, doc.to_xml)
       end
 
+      def test_add_child_raises
+        skip_unless_libxml2
+
+        doc = Nokogiri::XML(<<~XML)
+          <!DOCTYPE root [<!ENTITY foo "<a>text</a>">]>
+          <root>&foo;</root>
+        XML
+        entity_reference = doc.root.children.first
+
+        assert_raises(ArgumentError) { entity_reference.add_child(doc.create_element("late")) }
+        assert_equal(["foo"], doc.internal_subset.children.map(&:name))
+      end
+
+      def test_content_setter_leaves_dtd_unchanged
+        skip_unless_libxml2
+
+        doc = Nokogiri::XML(<<~XML)
+          <!DOCTYPE root [
+            <!ENTITY foo "<a>text</a>">
+            <!ENTITY bar "text">
+          ]>
+          <root>&foo;</root>
+        XML
+        entity_reference = doc.root.children.first
+
+        entity_reference.content = "x"
+
+        assert_equal(["foo", "bar"], doc.internal_subset.children.map(&:name))
+      end
+
       def test_children_should_always_be_empty
         # https://github.com/sparklemotion/nokogiri/issues/1238
         #
