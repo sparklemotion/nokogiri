@@ -217,7 +217,9 @@ module Nokogiri
           when "last-of-type" then "position()=last()"
           when "only-child" then "count(preceding-sibling::*)=0 and count(following-sibling::*)=0"
           when "only-of-type" then "last()=1"
-          when "empty" then "not(node())"
+          when "empty"
+            # libxml2 exposes entity replacement text through string(), while Xalan exposes it through text().
+            "not(* or text() != '' or string())"
           when "parent" then "node()"
           when "root" then "not(parent::*)"
           else
