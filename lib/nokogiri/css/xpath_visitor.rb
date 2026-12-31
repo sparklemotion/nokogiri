@@ -118,11 +118,7 @@ module Nokogiri
             "position()=#{node.value[1]}"
           end
         when /^nth-child\(/
-          if node.value[1].is_a?(Nokogiri::CSS::Node) && (node.value[1].type == :NTH)
-            nth(node.value[1], child: true)
-          else
-            "count(preceding-sibling::*)=#{node.value[1].to_i - 1}"
-          end
+          nth_child(node.value[1], "*")
         when /^nth-last-of-type\(/
           if node.value[1].is_a?(Nokogiri::CSS::Node) && (node.value[1].type == :NTH)
             nth(node.value[1], last: true)
@@ -131,11 +127,7 @@ module Nokogiri
             index == 0 ? "position()=last()" : "position()=last()-#{index}"
           end
         when /^nth-last-child\(/
-          if node.value[1].is_a?(Nokogiri::CSS::Node) && (node.value[1].type == :NTH)
-            nth(node.value[1], last: true, child: true)
-          else
-            "count(following-sibling::*)=#{node.value[1].to_i - 1}"
-          end
+          nth_child(node.value[1], "*", last: true)
         when /^(first|first-of-type)\(/
           "position()=1"
         when /^(last|last-of-type)\(/
@@ -239,18 +231,30 @@ module Nokogiri
         end
       end
 
-      {
-        "direct_adjacent_selector" => "/following-sibling::*[1]/self::",
-        "following_selector" => "/following-sibling::",
-        "descendant_selector" => "//",
-        "child_selector" => "/",
-      }.each do |k, v|
-        class_eval <<~RUBY, __FILE__, __LINE__ + 1
-          def visit_#{k} node
-            "\#{node.value.first.accept(self) if node.value.first}#{v}\#{node.value.last.accept(self)}"
-          end
-        RUBY
+      SELECTOR_PATHS = {
+        DIRECT_ADJACENT_SELECTOR: "/following-sibling::*[1]/self::",
+        FOLLOWING_SELECTOR: "/following-sibling::",
+        DESCENDANT_SELECTOR: "//",
+        CHILD_SELECTOR: "/",
+      }.freeze
+      private_constant :SELECTOR_PATHS
+
+      def visit_selector_path(node, sibling: false)
+        left, right = node.value
+        lhs = sibling ? visit_sibling(left) : left&.accept(self)
+        rhs = case node.type
+        when :DIRECT_ADJACENT_SELECTOR, :FOLLOWING_SELECTOR
+          visit_sibling(right)
+        else
+          right.accept(self)
+        end
+        "#{lhs}#{SELECTOR_PATHS.fetch(node.type)}#{rhs}"
       end
+      alias_method :visit_direct_adjacent_selector, :visit_selector_path
+      alias_method :visit_following_selector, :visit_selector_path
+      alias_method :visit_descendant_selector, :visit_selector_path
+      alias_method :visit_child_selector, :visit_selector_path
+      private :visit_selector_path
 
       def visit_conditional_selector(node)
         node.value.first.accept(self) + "[" +
@@ -309,6 +313,45 @@ module Nokogiri
 
       private
 
+      def visit_sibling(node)
+        # The parser groups a + b > c as a + (b > c). Only b is a sibling.
+        return visit_selector_path(node, sibling: true) if SELECTOR_PATHS.key?(node.type)
+        return node.accept(self) unless node.type == :CONDITIONAL_SELECTOR
+
+        element, condition = node.value
+        return node.accept(self) unless element.type == :ELEMENT_NAME && element.value.last != "*"
+
+        name = element.accept(self)
+        "#{name}[#{sibling_condition(condition, name)}]"
+      end
+
+      # position() on following-sibling:: or self:: sees only part of the sibling list.
+      def sibling_condition(node, name)
+        case node.type
+        when :COMBINATOR
+          node.value.map { |child| sibling_condition(child, name) }.join(" and ")
+        when :NOT
+          child = node.value.first
+          return node.accept(self) if child.type == :ELEMENT_NAME
+
+          "not(#{sibling_condition(child, name)})"
+        when :PSEUDO_CLASS
+          pseudo = node.value.first
+          kind = pseudo.is_a?(Node) ? pseudo.value.first : pseudo
+          case kind
+          when "first-of-type", "first-of-type(" then "count(preceding-sibling::#{name})=0"
+          when "last-of-type", "last-of-type(" then "count(following-sibling::#{name})=0"
+          when "only-of-type" then "not(preceding-sibling::#{name} or following-sibling::#{name})"
+          when "nth-of-type(", "nth-last-of-type("
+            nth_child(pseudo.value[1], name, last: kind == "nth-last-of-type(")
+          else
+            node.accept(self)
+          end
+        else
+          node.accept(self)
+        end
+      end
+
       def validate_xpath_function_name(name)
         if name.start_with?("-")
           raise Nokogiri::CSS::SyntaxError, "Invalid XPath function name '#{name}'"
@@ -343,14 +386,22 @@ module Nokogiri
           node.value.first != "*"
       end
 
+      def nth_child(argument, name, last: false)
+        return nth(argument, last: last, sibling: name) if argument.is_a?(Node) && argument.type == :NTH
+
+        axis = last ? "following" : "preceding"
+        "count(#{axis}-sibling::#{name})=#{argument.to_i - 1}"
+      end
+
       def nth(node, options = {})
         unless node.value.size == 4
           raise(ArgumentError, "expected an+b node to contain 4 tokens, but is #{node.value.inspect}")
         end
 
         a, b = read_a_and_positive_b(node.value)
-        position = if options[:child]
-          options[:last] ? "(count(following-sibling::*)+1)" : "(count(preceding-sibling::*)+1)"
+        position = if options[:sibling]
+          axis = options[:last] ? "following" : "preceding"
+          "(count(#{axis}-sibling::#{options[:sibling]})+1)"
         else
           options[:last] ? "(last()-position()+1)" : "position()"
         end
