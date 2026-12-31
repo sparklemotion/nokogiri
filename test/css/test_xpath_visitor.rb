@@ -204,6 +204,10 @@ describe Nokogiri::CSS::XPathVisitor do
         )
       end
 
+      it "counts siblings using the target element's namespace" do
+        assert_xpath("//a/following-sibling::hoge:b[count(preceding-sibling::hoge:b)=1]", "a ~ hoge|b:nth-of-type(2)")
+      end
+
       it "default namespace is not applied to wildcard selectors" do
         assert_equal(
           ["//xmlns:a//*"],

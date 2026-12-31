@@ -253,6 +253,24 @@ describe Nokogiri::CSS do
           assert_result_rows([2, 3], subject.css("div .a:nth-of-type(2n+1)"), "bold")
         end
 
+        it "counts all siblings of the same type after a sibling combinator" do
+          # The first b precedes the i, so the next b is already the second one.
+          assert_result_rows([2], subject.css("div/i ~ b:nth-of-type(2)"), "bold")
+          assert_result_rows([2], subject.css("div/i + b:nth-of-type(2)"), "bold")
+          assert_result_rows([3], subject.css("div/i ~ b:nth-of-type(odd)"), "bold")
+          assert_result_rows([2], subject.css("div/i + b:nth-last-of-type(2)"), "bold")
+          assert_empty(subject.css("div/i ~ b:first-of-type"))
+          assert_empty(subject.css("div/i + b:last-of-type"))
+          assert_empty(subject.css("div/i + b:only-of-type"))
+        end
+
+        it "limits the sibling count to the element being tested" do
+          assert_result_rows([2], subject.css("div/i ~ b.a:nth-of-type(2)"), "bold")
+          assert_result_rows([3], subject.css("div/i ~ b:not(.a:nth-of-type(2))"), "bold")
+          assert_result_rows([3], subject.css("div/i + b:nth-of-type(2) ~ b:nth-of-type(3)"), "bold")
+          assert_result_rows([1], subject.css("table + div:first-of-type > b:nth-of-type(1)"), "bold")
+        end
+
         it "selects nth_last_of_type" do
           assert_result_rows([14], subject.css("table//tr:nth-last-of-type(1)"))
           assert_result_rows([12], subject.css("table//tr:nth-last-of-type(3)"))
