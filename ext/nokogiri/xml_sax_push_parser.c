@@ -65,7 +65,7 @@ noko_xml_sax_push_parser__native_write(VALUE self, VALUE _chunk, VALUE _last_chu
 
   if (Qnil != _chunk) {
     chunk = StringValuePtr(_chunk);
-    size = (int)RSTRING_LEN(_chunk);
+    size = RSTRING_LENINT(_chunk);
   }
 
   xmlSetStructuredErrorFunc(NULL, NULL);

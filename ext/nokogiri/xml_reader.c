@@ -715,7 +715,7 @@ from_memory(int argc, VALUE *argv, VALUE klass)
 
   c_reader = xmlReaderForMemory(
              RSTRING_PTR(rb_frozen_buffer),
-             (int)RSTRING_LEN(rb_frozen_buffer),
+             RSTRING_LENINT(rb_frozen_buffer),
              c_url,
              c_encoding,
              c_options

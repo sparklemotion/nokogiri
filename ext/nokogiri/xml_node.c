@@ -2331,7 +2331,7 @@ in_context(VALUE self, VALUE _str, VALUE _options)
   /* convert the arguments before the error handler is installed, because these can raise */
   int c_options     = (int)NUM2INT(_options);
   const char *c_str = StringValuePtr(_str);
-  int c_str_len     = (int)RSTRING_LEN(_str);
+  int c_str_len     = RSTRING_LENINT(_str);
 
   doc = DOC_RUBY_OBJECT(node->doc);
   err = rb_iv_get(doc, "@errors");

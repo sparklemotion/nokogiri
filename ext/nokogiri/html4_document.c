@@ -110,7 +110,7 @@ rb_html_document_s_read_memory(VALUE klass, VALUE rb_html, VALUE rb_url, VALUE r
   const char *c_buffer = StringValuePtr(rb_html);
   const char *c_url = NIL_P(rb_url) ? NULL : StringValueCStr(rb_url);
   const char *c_encoding = NIL_P(rb_encoding) ? NULL : StringValueCStr(rb_encoding);
-  int html_len = (int)RSTRING_LEN(rb_html);
+  int html_len = RSTRING_LENINT(rb_html);
   int options = NUM2INT(rb_options);
 
   xmlSetStructuredErrorFunc((void *)rb_error_list, noko__error_array_pusher);
