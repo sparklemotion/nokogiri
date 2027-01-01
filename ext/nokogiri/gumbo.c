@@ -514,6 +514,7 @@ noko_gumbo_s_fragment(int argc, VALUE *argv, VALUE _self)
   VALUE tags;
   VALUE ctx;
   VALUE kwargs;
+  VALUE tag_name = Qnil;
   ID name = rb_intern_const("name");
   const char *ctx_tag;
   GumboNamespaceEnum ctx_ns;
@@ -573,7 +574,7 @@ error:
     ID element_ = rb_intern_const("element?");
 
     // Context fragment name.
-    VALUE tag_name = rb_funcall(ctx, name, 0);
+    tag_name = rb_funcall(ctx, name, 0);
     assert(RTEST(tag_name));
     Check_Type(tag_name, T_STRING);
     ctx_tag = StringValueCStr(tag_name);
@@ -642,6 +643,7 @@ error:
   if (options.max_tree_depth < UINT_MAX) { options.max_tree_depth++; }
 
   GumboOutput *output = perform_parse(&options, tags);
+  RB_GC_GUARD(tag_name);
   ParseArgs args = {
     .output = output,
     .input = tags,
