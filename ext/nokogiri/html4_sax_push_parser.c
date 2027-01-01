@@ -18,7 +18,7 @@ noko_html4_sax_push_parser__native_write(VALUE self, VALUE rb_chunk, VALUE rb_la
 
   if (Qnil != rb_chunk) {
     chunk = StringValuePtr(rb_chunk);
-    size = (int)RSTRING_LEN(rb_chunk);
+    size = RSTRING_LENINT(rb_chunk);
   }
 
   noko__structured_error_func_save_and_set(&handler_state, NULL, NULL);

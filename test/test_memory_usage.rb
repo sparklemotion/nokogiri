@@ -515,5 +515,23 @@ class TestMemoryUsage < Nokogiri::TestCase
         assert_equal([expected], results.uniq)
       end
     end
+
+    describe "strings too long for libxml2's int length parameters" do
+      # allocates a 2 GiB string, which is why this is in the memory suite
+      it "raises RangeError instead of truncating the length" do
+        skip("too slow under a memory debugger") if Nokogiri::MemoryDebugger.active?
+
+        string = "\0" * (2**31)
+
+        assert_raises(RangeError) { Nokogiri::XML::Document.read_memory(string, nil, nil, 0) }
+        assert_raises(RangeError) { Nokogiri::HTML4::Document.read_memory(string, nil, nil, 0) }
+        assert_raises(RangeError) { Nokogiri::XML::Reader.from_memory(string) }
+        assert_raises(RangeError) { Nokogiri::XML::SAX::ParserContext.memory(string) }
+        assert_raises(RangeError) { Nokogiri::HTML4::SAX::ParserContext.memory(string, "UTF-8") }
+        assert_raises(RangeError) { Nokogiri::XML::SAX::PushParser.new << string }
+        assert_raises(RangeError) { Nokogiri::HTML4::SAX::PushParser.new(Nokogiri::XML::SAX::Document.new) << string }
+        assert_raises(RangeError) { Nokogiri::XML("<root/>").root.send(:in_context, string, 0) }
+      end
+    end
   end if ENV["NOKOGIRI_MEMORY_SUITE"] && Nokogiri.uses_libxml?
 end

@@ -167,7 +167,7 @@ static VALUE
 noko_xml_sax_parser_context_s_native_memory(VALUE rb_class, VALUE rb_input, VALUE rb_encoding)
 {
   Check_Type(rb_input, T_STRING);
-  if (!(int)RSTRING_LEN(rb_input)) {
+  if (!RSTRING_LEN(rb_input)) {
     rb_raise(rb_eRuntimeError, "input string cannot be empty");
   }
 
@@ -176,7 +176,7 @@ noko_xml_sax_parser_context_s_native_memory(VALUE rb_class, VALUE rb_input, VALU
   }
 
   xmlParserCtxtPtr c_context =
-    xmlCreateMemoryParserCtxt(StringValuePtr(rb_input), (int)RSTRING_LEN(rb_input));
+    xmlCreateMemoryParserCtxt(StringValuePtr(rb_input), RSTRING_LENINT(rb_input));
   if (!c_context) {
     rb_raise(rb_eRuntimeError, "failed to create xml sax parser context");
   }

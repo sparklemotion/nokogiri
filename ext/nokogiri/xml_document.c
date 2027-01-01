@@ -443,7 +443,7 @@ noko_xml_document_s_read_memory(VALUE rb_class,
   const char *c_url    = NIL_P(rb_url)      ? NULL : StringValueCStr(rb_url);
   const char *c_enc    = NIL_P(rb_encoding) ? NULL : StringValueCStr(rb_encoding);
   const char *c_buffer = StringValuePtr(rb_input);
-  int c_buffer_len     = (int)RSTRING_LEN(rb_input);
+  int c_buffer_len     = RSTRING_LENINT(rb_input);
 
   xmlSetStructuredErrorFunc((void *)rb_errors, noko__error_array_pusher);
 
